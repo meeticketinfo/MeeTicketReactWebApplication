@@ -870,7 +870,7 @@ export default function BookingDetails() {
                   <div className="nzp-qr-wrap">
                     <div
                       style={{
-                        width: 200,
+                        width: '70%',
                         margin: "0 auto",
                         background: "#fff",
                         border: "1px solid #e5e7eb",

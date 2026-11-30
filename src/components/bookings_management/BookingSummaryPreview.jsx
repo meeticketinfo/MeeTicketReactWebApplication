@@ -19,7 +19,9 @@ import { handleApiError } from "../../utils/apiErrorHandler";
 import { formatToCurrency } from "../../utils/TypographyHelper";
 import { launchPaytmPOS } from "../../utils/Helper";
 import upiIcon from "../../images/upi.svg";
+import cardIcon from "../../images/card.svg";
 import HandCash from "../../images/cash.svg";
+import { TEST_ZOO_PARK_ID } from "../../constants/appConfig";
 import {
   applyInstitutionalEntryDiscountToSelectedItems,
   buildBookingSummaryRows,
@@ -47,6 +49,8 @@ export const BookingSummaryPreview = () => {
   const { openModalId, setOpenModalId, closeModal } = useModalStore();
   const { roleDetails, decodedTokenData } = useAuthStore();
   const role = roleDetails?.name;
+  const parkId = decodedTokenData?.data?.ParkId;
+  const isTestZooPark = parkId === TEST_ZOO_PARK_ID;
   const { setQuantities } = useQuantitiesStore();
 
   const {
@@ -89,6 +93,7 @@ export const BookingSummaryPreview = () => {
 
   const [upi, setUpi] = useState(false);
   const [pos, setPos] = useState(false);
+  const [card, setCard] = useState(false);
   const [draft] = useState(
     () => location.state?.bookingDraft || loadTestZooParkBookingDraft()
   );
@@ -303,7 +308,10 @@ export const BookingSummaryPreview = () => {
       parkId: decodedTokenData?.data?.ParkId,
     };
 
-    if (values.paymentMethod === "pos") {
+    const isCardPayment =
+      values.paymentMethod === "card" && isTestZooPark;
+
+    if (values.paymentMethod === "pos" || isCardPayment) {
       try {
         sessionStorage.setItem("bookingPayload",JSON.stringify(bookingPaylodWithInstitutional));
 
@@ -317,8 +325,10 @@ export const BookingSummaryPreview = () => {
         };
 
         // GenerateWirelessPaytmPOSQr — no institutional params (outer or bookingReqDTOs)
+        // CARD only (TEST_ZOO_PARK_ID): add paymentMode "ALL"; POS Device payload stays unchanged
         const redefinedPayload = {
           ...PosBookingPayload,
+          ...(isCardPayment ? { paymentMode: "ALL" } : {}),
           bookingReqDTOs: baseBookingPaylod,
         };
 
@@ -337,11 +347,19 @@ export const BookingSummaryPreview = () => {
             "Unexpected response from Generate_deep_link",
             res?.data
           );
-          toast.error("Failed to process POS booking. please try again");
+          toast.error(
+            isCardPayment
+              ? "Failed to process CARD booking. please try again"
+              : "Failed to process POS booking. please try again"
+          );
         }
       } catch (error) {
         console.error("Error generating deep link or launching POS:", error);
-        toast.error("Something went wrong while processing POS booking.");
+        toast.error(
+          isCardPayment
+            ? "Something went wrong while processing CARD booking."
+            : "Something went wrong while processing POS booking."
+        );
       } finally {
         setSubmitting(false);
       }
@@ -615,37 +633,79 @@ export const BookingSummaryPreview = () => {
                         Payment Method
                       </h2>
                       <div className="flex flex-wrap items-end gap-4">
-                        <div className="flex items-center">
-                          <Field
-                            id="summary-upi-radio"
-                            name="paymentMethod"
-                            type="radio"
-                            value="upi"
-                            tabIndex={-1}
-                            onClick={() => {
-                              setUpi(true);
-                              setPos(false);
-                            }}
-                            className="hidden"
-                          />
-                          <label
-                            htmlFor="summary-upi-radio"
-                            tabIndex={0}
-                            role="button"
-                            className={`flex items-center gap-2 p-2 border rounded-md text-xs font-semibold cursor-pointer transition-all outline-none focus:ring-2 focus:ring-blue-v1 ${
-                              values.paymentMethod === "upi"
-                                ? "bg-blue-v1 text-white shadow-lg"
-                                : "bg-white text-blue-v1 shadow-custom border border-[#c0c0c0] hover:bg-blue-v1 hover:text-white hover:shadow-custom "
-                            }`}
-                          >
-                            <img
-                              className="w-8"
-                              src={upiIcon}
-                              alt="UPI Icon"
+                        {/* UPI — hidden for TEST_ZOO_PARK_ID */}
+                        {!isTestZooPark && (
+                          <div className="flex items-center">
+                            <Field
+                              id="summary-upi-radio"
+                              name="paymentMethod"
+                              type="radio"
+                              value="upi"
+                              tabIndex={-1}
+                              onClick={() => {
+                                setUpi(true);
+                                setPos(false);
+                                setCard(false);
+                              }}
+                              className="hidden"
                             />
-                            UPI Payment
-                          </label>
-                        </div>
+                            <label
+                              htmlFor="summary-upi-radio"
+                              tabIndex={0}
+                              role="button"
+                              className={`flex items-center gap-2 p-2 border rounded-md text-xs font-semibold cursor-pointer transition-all outline-none focus:ring-2 focus:ring-blue-v1 ${
+                                values.paymentMethod === "upi"
+                                  ? "bg-blue-v1 text-white shadow-lg"
+                                  : "bg-white text-blue-v1 shadow-custom border border-[#c0c0c0] hover:bg-blue-v1 hover:text-white hover:shadow-custom "
+                              }`}
+                            >
+                              <img
+                                className="w-8"
+                                src={upiIcon}
+                                alt="UPI Icon"
+                              />
+                              UPI Payment
+                            </label>
+                          </div>
+                        )}
+
+                        {/* CARD — only for TEST_ZOO_PARK_ID */}
+                        {isTestZooPark &&
+                          (role === "ROLE_ZOOPARKADMIN" ||
+                            role === "ROLE_COUNTERLOGIN") && (
+                            <div className="flex items-center">
+                              <Field
+                                id="summary-card-radio"
+                                name="paymentMethod"
+                                type="radio"
+                                value="card"
+                                tabIndex={-1}
+                                onClick={() => {
+                                  setCard(true);
+                                  setUpi(false);
+                                  setPos(false);
+                                }}
+                                className="hidden"
+                              />
+                              <label
+                                htmlFor="summary-card-radio"
+                                tabIndex={0}
+                                role="button"
+                                className={`flex items-center justify-center gap-2 p-2 min-w-[132px] border rounded-md text-xs font-semibold cursor-pointer transition-all outline-none focus:ring-2 focus:ring-blue-v1 ${
+                                  values.paymentMethod === "card"
+                                    ? "bg-blue-v1 text-white shadow-lg"
+                                    : "bg-white text-blue-v1 shadow-custom border border-[#c0c0c0] hover:bg-blue-v1 hover:text-white hover:shadow-custom "
+                                }`}
+                              >
+                                <img
+                                  className="w-8"
+                                  src={cardIcon}
+                                  alt="CARD Icon"
+                                />
+                                CARD
+                              </label>
+                            </div>
+                          )}
 
                         {(role === "ROLE_ZOOPARKADMIN" ||
                           role === "ROLE_COUNTERLOGIN") && (
@@ -659,6 +719,7 @@ export const BookingSummaryPreview = () => {
                               onClick={() => {
                                 setPos(true);
                                 setUpi(false);
+                                setCard(false);
                               }}
                               className="hidden"
                             />
@@ -694,6 +755,7 @@ export const BookingSummaryPreview = () => {
                               setisCash(false);
                               setUpi(false);
                               setPos(false);
+                              setCard(false);
                             }}
                             className="hidden"
                           />
@@ -731,10 +793,10 @@ export const BookingSummaryPreview = () => {
                       <button
                         type="button"
                         data-enterflow="confirm"
-                        disabled={!isCash && !upi && !pos}
+                        disabled={!isCash && !upi && !pos && !card}
                         onClick={() => submitForm()}
                         className={`text-base rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-v1 ${
-                          !isCash && !upi && !pos
+                          !isCash && !upi && !pos && !card
                             ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                             : isSubmitting
                               ? "bg-gradient-to-r from-blue-v1 via-blue-800 to-blue-v1 animate-pulse text-white"
