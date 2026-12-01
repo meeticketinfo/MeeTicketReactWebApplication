@@ -19,9 +19,13 @@ import { handleApiError } from "../../utils/apiErrorHandler";
 import { formatToCurrency } from "../../utils/TypographyHelper";
 import { launchPaytmPOS } from "../../utils/Helper";
 import upiIcon from "../../images/upi.svg";
+import cardIcon from "../../images/card.svg";
 import HandCash from "../../images/cash.svg";
+import { TEST_ZOO_PARK_ID } from "../../constants/appConfig";
 import {
+  applyInstitutionalEntryDiscountToSelectedItems,
   buildBookingSummaryRows,
+  calculateInstitutionalEntryConcession,
   calculateSelectedItemsTotal,
   clearTestZooParkBookingDraft,
   formatBookingDateTimePayload,
@@ -30,6 +34,8 @@ import {
   loadTestZooParkBookingDraft,
   saveTestZooParkBookingDraft,
 } from "./testZooParkBookingDraft";
+import InstitutionalConcessionBanner from "./InstitutionalConcessionBanner";
+import { useParkStore } from "../../store/masters/parksStore";
 
 const focusConfirmBooking = () => {
   window.setTimeout(() => {
@@ -43,6 +49,8 @@ export const BookingSummaryPreview = () => {
   const { openModalId, setOpenModalId, closeModal } = useModalStore();
   const { roleDetails, decodedTokenData } = useAuthStore();
   const role = roleDetails?.name;
+  const parkId = decodedTokenData?.data?.ParkId;
+  const isTestZooPark = parkId === TEST_ZOO_PARK_ID;
   const { setQuantities } = useQuantitiesStore();
 
   const {
@@ -72,24 +80,36 @@ export const BookingSummaryPreview = () => {
     setisCompleteBookings(false);
   };
 
-  const { LocationDetails, FetchLocationDetails } = useFacilityStore();
+  const {
+    LocationDetails,
+    FetchLocationDetails,
+    allFacilities,
+    fetchAllFacilities,
+  } = useFacilityStore();
   const { allServices, fetchAllServices } = useServiceStore();
   const { allServiceVariants, fetchAllServiceVariants } =
     useServiceVariantStore();
+  const { fetchParkDiscount, parkDiscountPercent } = useParkStore();
 
   const [upi, setUpi] = useState(false);
   const [pos, setPos] = useState(false);
+  const [card, setCard] = useState(false);
   const [draft] = useState(
     () => location.state?.bookingDraft || loadTestZooParkBookingDraft()
   );
 
+  const governmentDiscountPercent =
+    parkDiscountPercent ?? draft?.parkDiscountPercent ?? null;
+
   useEffect(() => {
     fetchAllServices();
     fetchAllServiceVariants();
+    fetchAllFacilities();
     const parkId = decodedTokenData?.data?.ParkId;
     if (parkId) {
       FetchLocationDetails(parkId);
     }
+    fetchParkDiscount().catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -99,19 +119,60 @@ export const BookingSummaryPreview = () => {
     }
   }, []);
 
-  const summaryRows = useMemo(
-    () =>
-      buildBookingSummaryRows(draft?.selectedItems || [], {
-        allServiceVariants,
-        allServices,
-      }),
-    [draft?.selectedItems, allServiceVariants, allServices]
-  );
+  const institutionalConcession = useMemo(() => {
+    if (draft?.institutionalConcession?.applicable) {
+      return draft.institutionalConcession;
+    }
+    return calculateInstitutionalEntryConcession({
+      selectedItems: draft?.selectedItems || [],
+      allServiceVariants,
+      allServices,
+      allFacilities,
+      isInstitutional: draft?.isInstitutional,
+      institutionalType: draft?.institutionalType,
+      institutionalDiscount: draft?.institutionalDiscount,
+      institutionalDiscountPercent: draft?.institutionalDiscountPercent,
+      parkDiscountPercent: governmentDiscountPercent,
+    });
+  }, [
+    draft,
+    allServiceVariants,
+    allServices,
+    allFacilities,
+    governmentDiscountPercent,
+  ]);
 
-  const totalAmount = useMemo(
-    () => calculateSelectedItemsTotal(draft?.selectedItems || []),
-    [draft?.selectedItems]
-  );
+  const summaryRows = useMemo(() => {
+    const rows = buildBookingSummaryRows(draft?.selectedItems || [], {
+      allServiceVariants,
+      allServices,
+    });
+
+    // Entry ticket type → show amount after institutional discount
+    if (!institutionalConcession?.applicable) return rows;
+    return rows.map((row) => {
+      const ticketType = String(row.ticketType || "")
+        .trim()
+        .toLowerCase();
+      if (ticketType !== "entry") return row;
+      return {
+        ...row,
+        totalAmount: institutionalConcession.entryNet,
+      };
+    });
+  }, [
+    draft?.selectedItems,
+    allServiceVariants,
+    allServices,
+    institutionalConcession,
+  ]);
+
+  const totalAmount = useMemo(() => {
+    if (institutionalConcession?.applicable) {
+      return institutionalConcession.grandTotal;
+    }
+    return calculateSelectedItemsTotal(draft?.selectedItems || []);
+  }, [draft?.selectedItems, institutionalConcession]);
 
   const bookingDateDisplay = formatDisplayBookingDate(
     draft?.bookingDateDisplay || new Date()
@@ -125,6 +186,20 @@ export const BookingSummaryPreview = () => {
     draft?.countryCode,
     draft?.mobileNumber
   );
+
+  const institutionalTypeLabel =
+    draft?.institutionalType === "government"
+      ? "Government"
+      : draft?.institutionalType === "private"
+        ? "Private"
+        : "";
+
+  const institutionalDiscountLabel =
+    draft?.institutionalDiscount === "yes"
+      ? "Yes"
+      : draft?.institutionalDiscount === "no"
+        ? "No"
+        : "";
 
   const validationSchema = Yup.object({
     paymentMethod: Yup.string().required("Please select a payment method"),
@@ -159,9 +234,69 @@ export const BookingSummaryPreview = () => {
       draft.countryCode,
       draft.mobileNumber
     );
-    const selectedItems = draft.selectedItems;
-    const amount = calculateSelectedItemsTotal(selectedItems);
+    const lookups = {
+      allServiceVariants,
+      allServices,
+      allFacilities,
+    };
+    const concession =
+      draft?.institutionalConcession?.applicable
+        ? draft.institutionalConcession
+        : calculateInstitutionalEntryConcession({
+            selectedItems: draft.selectedItems,
+            ...lookups,
+            isInstitutional: draft?.isInstitutional,
+            institutionalType: draft?.institutionalType,
+            institutionalDiscount: draft?.institutionalDiscount,
+            institutionalDiscountPercent: draft?.institutionalDiscountPercent,
+            parkDiscountPercent: governmentDiscountPercent,
+          });
 
+    const selectedItems = applyInstitutionalEntryDiscountToSelectedItems(
+      draft.selectedItems,
+      concession,
+      lookups
+    );
+    const amount = concession?.applicable
+      ? concession.grandTotal
+      : calculateSelectedItemsTotal(selectedItems);
+
+    // Only for AddBookingDetails / AddBookingDetailsForWireless / AddBookingDetailswithCash
+    const institutionalPayload = draft?.isInstitutional
+      ? {
+          VisitorType: "Institutional",
+          InstitutionalType:
+            draft.institutionalType === "government"
+              ? "Government"
+              : draft.institutionalType === "private"
+                ? "Private"
+                : "",
+          InstitutionName: draft.institutionName || "",
+          InchargeName: draft.inchargeName || "",
+          DiscountPercent:
+            draft.institutionalType === "government"
+              ? Number(governmentDiscountPercent) || 0
+              : Number(draft.institutionalDiscountPercent) || 0,
+        }
+      : {};
+
+    // Base booking DTO without institutional fields (safe for ParkTransaction / QR APIs)
+    const baseBookingPaylod = {
+      mobileNumber: bookingMobileNumber,
+      totalAmount: amount,
+      userId: decodedTokenData?.data?.UserId,
+      parkId: decodedTokenData?.data?.ParkId,
+      transactionId: "",
+      bookingDetailsReqDTOs: selectedItems,
+    };
+
+    // Stored for later AddBookingDetails / AddBookingDetailsForWireless calls
+    const bookingPaylodWithInstitutional = {
+      ...baseBookingPaylod,
+      ...institutionalPayload,
+    };
+
+    // Outer payment payload — never includes institutional fields
     const bookingDetailsPayload = {
       amount,
       mobileNumber: bookingMobileNumber,
@@ -173,18 +308,12 @@ export const BookingSummaryPreview = () => {
       parkId: decodedTokenData?.data?.ParkId,
     };
 
-    if (values.paymentMethod === "pos") {
-      try {
-        const bookingPaylod = {
-          mobileNumber: bookingMobileNumber,
-          totalAmount: amount,
-          userId: decodedTokenData?.data?.UserId,
-          parkId: decodedTokenData?.data?.ParkId,
-          transactionId: "",
-          bookingDetailsReqDTOs: selectedItems,
-        };
+    const isCardPayment =
+      values.paymentMethod === "card" && isTestZooPark;
 
-        sessionStorage.setItem("bookingPayload", JSON.stringify(bookingPaylod));
+    if (values.paymentMethod === "pos" || isCardPayment) {
+      try {
+        sessionStorage.setItem("bookingPayload",JSON.stringify(bookingPaylodWithInstitutional));
 
         const PosBookingPayload = {
           amount,
@@ -195,9 +324,12 @@ export const BookingSummaryPreview = () => {
           bookingDate: formatBookingDateTimePayload(currentDate),
         };
 
+        // GenerateWirelessPaytmPOSQr — no institutional params (outer or bookingReqDTOs)
+        // CARD only (TEST_ZOO_PARK_ID): add paymentMode "ALL"; POS Device payload stays unchanged
         const redefinedPayload = {
           ...PosBookingPayload,
-          bookingReqDTOs: bookingPaylod,
+          ...(isCardPayment ? { paymentMode: "ALL" } : {}),
+          bookingReqDTOs: baseBookingPaylod,
         };
 
         const res = await Generate_deep_link(redefinedPayload);
@@ -215,11 +347,19 @@ export const BookingSummaryPreview = () => {
             "Unexpected response from Generate_deep_link",
             res?.data
           );
-          toast.error("Failed to process POS booking. please try again");
+          toast.error(
+            isCardPayment
+              ? "Failed to process CARD booking. please try again"
+              : "Failed to process POS booking. please try again"
+          );
         }
       } catch (error) {
         console.error("Error generating deep link or launching POS:", error);
-        toast.error("Something went wrong while processing POS booking.");
+        toast.error(
+          isCardPayment
+            ? "Something went wrong while processing CARD booking."
+            : "Something went wrong while processing POS booking."
+        );
       } finally {
         setSubmitting(false);
       }
@@ -227,6 +367,7 @@ export const BookingSummaryPreview = () => {
     }
 
     if (values.paymentMethod === "cash") {
+      // AddBookingDetailswithCash — include institutional params only here
       const bookingDetailsCashPayload = {
         mobileNumber: bookingMobileNumber,
         totalAmount: amount,
@@ -234,6 +375,7 @@ export const BookingSummaryPreview = () => {
         parkId: decodedTokenData?.data?.ParkId,
         bookingDate: formatBookingDateTimePayload(currentDate),
         bookingDetailsReqDTOs: selectedItems,
+        ...institutionalPayload,
       };
 
       try {
@@ -259,21 +401,17 @@ export const BookingSummaryPreview = () => {
       return;
     }
 
-    // UPI
-    const bookingPaylod = {
-      mobileNumber: bookingMobileNumber,
-      totalAmount: amount,
-      userId: decodedTokenData?.data?.UserId,
-      parkId: decodedTokenData?.data?.ParkId,
-      transactionId: "",
-      bookingDetailsReqDTOs: selectedItems,
-    };
-    sessionStorage.setItem("bookingPayload", JSON.stringify(bookingPaylod));
+    // UPI — store institutional payload for later AddBookingDetails only
+    sessionStorage.setItem(
+      "bookingPayload",
+      JSON.stringify(bookingPaylodWithInstitutional)
+    );
 
     try {
+      // ParkTransaction — no institutional params (outer or bookingReqDTOs)
       const redefinedPayload = {
         ...bookingDetailsPayload,
-        bookingReqDTOs: bookingPaylod,
+        bookingReqDTOs: baseBookingPaylod,
       };
       const result = await saveFirstBookingDetails(redefinedPayload);
 
@@ -331,7 +469,9 @@ export const BookingSummaryPreview = () => {
                 </div>
                 <div className="flex gap-2">
                   <span className="font-semibold text-blue-v1 min-w-[120px]">
-                    Mobile Number
+                    {draft?.isInstitutional
+                      ? "Incharge Cell No"
+                      : "Mobile Number"}
                   </span>
                   <span className="text-gray-800">
                     : {displayMobile || "—"}
@@ -343,6 +483,58 @@ export const BookingSummaryPreview = () => {
                   </span>
                   <span className="text-gray-800">: {visitorTypeLabel}</span>
                 </div>
+                {draft?.isInstitutional && (
+                  <>
+                    <div className="flex gap-2">
+                      <span className="font-semibold text-blue-v1 min-w-[120px]">
+                        Institutional
+                      </span>
+                      <span className="text-gray-800">
+                        : {institutionalTypeLabel || "Yes"}
+                      </span>
+                    </div>
+                    <div className="flex gap-2">
+                      <span className="font-semibold text-blue-v1 min-w-[120px]">
+                        Institution Name
+                      </span>
+                      <span className="text-gray-800">
+                        : {draft?.institutionName || "—"}
+                      </span>
+                    </div>
+                    <div className="flex gap-2">
+                      <span className="font-semibold text-blue-v1 min-w-[120px]">
+                        Incharge Name
+                      </span>
+                      <span className="text-gray-800">
+                        : {draft?.inchargeName || "—"}
+                      </span>
+                    </div>
+                    {draft?.institutionalType === "private" && (
+                      <>
+                        <div className="flex gap-2">
+                          <span className="font-semibold text-blue-v1 min-w-[120px]">
+                            Discount
+                          </span>
+                          <span className="text-gray-800">
+                            : {institutionalDiscountLabel || "—"}
+                          </span>
+                        </div>
+                        {draft?.institutionalDiscount === "yes" && (
+                          <div className="flex gap-2">
+                            <span className="font-semibold text-blue-v1 min-w-[120px]">
+                              Discount Percent
+                            </span>
+                            <span className="text-gray-800">
+                              : {draft?.institutionalDiscountPercent
+                                ? `${draft.institutionalDiscountPercent}%`
+                                : "—"}
+                            </span>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
               </div>
             </div>
 
@@ -414,6 +606,11 @@ export const BookingSummaryPreview = () => {
               </div>
             </div>
 
+            <InstitutionalConcessionBanner
+              concession={institutionalConcession}
+              className="mb-4"
+            />
+
             <Formik
               initialValues={{ paymentMethod: "" }}
               validationSchema={validationSchema}
@@ -436,37 +633,79 @@ export const BookingSummaryPreview = () => {
                         Payment Method
                       </h2>
                       <div className="flex flex-wrap items-end gap-4">
-                        <div className="flex items-center">
-                          <Field
-                            id="summary-upi-radio"
-                            name="paymentMethod"
-                            type="radio"
-                            value="upi"
-                            tabIndex={-1}
-                            onClick={() => {
-                              setUpi(true);
-                              setPos(false);
-                            }}
-                            className="hidden"
-                          />
-                          <label
-                            htmlFor="summary-upi-radio"
-                            tabIndex={0}
-                            role="button"
-                            className={`flex items-center gap-2 p-2 border rounded-md text-xs font-semibold cursor-pointer transition-all outline-none focus:ring-2 focus:ring-blue-v1 ${
-                              values.paymentMethod === "upi"
-                                ? "bg-blue-v1 text-white shadow-lg"
-                                : "bg-white text-blue-v1 shadow-custom border border-[#c0c0c0] hover:bg-blue-v1 hover:text-white hover:shadow-custom "
-                            }`}
-                          >
-                            <img
-                              className="w-8"
-                              src={upiIcon}
-                              alt="UPI Icon"
+                        {/* UPI — hidden for TEST_ZOO_PARK_ID */}
+                        {!isTestZooPark && (
+                          <div className="flex items-center">
+                            <Field
+                              id="summary-upi-radio"
+                              name="paymentMethod"
+                              type="radio"
+                              value="upi"
+                              tabIndex={-1}
+                              onClick={() => {
+                                setUpi(true);
+                                setPos(false);
+                                setCard(false);
+                              }}
+                              className="hidden"
                             />
-                            UPI Payment
-                          </label>
-                        </div>
+                            <label
+                              htmlFor="summary-upi-radio"
+                              tabIndex={0}
+                              role="button"
+                              className={`flex items-center gap-2 p-2 border rounded-md text-xs font-semibold cursor-pointer transition-all outline-none focus:ring-2 focus:ring-blue-v1 ${
+                                values.paymentMethod === "upi"
+                                  ? "bg-blue-v1 text-white shadow-lg"
+                                  : "bg-white text-blue-v1 shadow-custom border border-[#c0c0c0] hover:bg-blue-v1 hover:text-white hover:shadow-custom "
+                              }`}
+                            >
+                              <img
+                                className="w-8"
+                                src={upiIcon}
+                                alt="UPI Icon"
+                              />
+                              UPI Payment
+                            </label>
+                          </div>
+                        )}
+
+                        {/* CARD — only for TEST_ZOO_PARK_ID */}
+                        {isTestZooPark &&
+                          (role === "ROLE_ZOOPARKADMIN" ||
+                            role === "ROLE_COUNTERLOGIN") && (
+                            <div className="flex items-center">
+                              <Field
+                                id="summary-card-radio"
+                                name="paymentMethod"
+                                type="radio"
+                                value="card"
+                                tabIndex={-1}
+                                onClick={() => {
+                                  setCard(true);
+                                  setUpi(false);
+                                  setPos(false);
+                                }}
+                                className="hidden"
+                              />
+                              <label
+                                htmlFor="summary-card-radio"
+                                tabIndex={0}
+                                role="button"
+                                className={`flex items-center justify-center gap-2 p-2 min-w-[132px] border rounded-md text-xs font-semibold cursor-pointer transition-all outline-none focus:ring-2 focus:ring-blue-v1 ${
+                                  values.paymentMethod === "card"
+                                    ? "bg-blue-v1 text-white shadow-lg"
+                                    : "bg-white text-blue-v1 shadow-custom border border-[#c0c0c0] hover:bg-blue-v1 hover:text-white hover:shadow-custom "
+                                }`}
+                              >
+                                <img
+                                  className="w-8"
+                                  src={cardIcon}
+                                  alt="CARD Icon"
+                                />
+                                CARD
+                              </label>
+                            </div>
+                          )}
 
                         {(role === "ROLE_ZOOPARKADMIN" ||
                           role === "ROLE_COUNTERLOGIN") && (
@@ -480,6 +719,7 @@ export const BookingSummaryPreview = () => {
                               onClick={() => {
                                 setPos(true);
                                 setUpi(false);
+                                setCard(false);
                               }}
                               className="hidden"
                             />
@@ -515,6 +755,7 @@ export const BookingSummaryPreview = () => {
                               setisCash(false);
                               setUpi(false);
                               setPos(false);
+                              setCard(false);
                             }}
                             className="hidden"
                           />
@@ -552,10 +793,10 @@ export const BookingSummaryPreview = () => {
                       <button
                         type="button"
                         data-enterflow="confirm"
-                        disabled={!isCash && !upi && !pos}
+                        disabled={!isCash && !upi && !pos && !card}
                         onClick={() => submitForm()}
                         className={`text-base rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-v1 ${
-                          !isCash && !upi && !pos
+                          !isCash && !upi && !pos && !card
                             ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                             : isSubmitting
                               ? "bg-gradient-to-r from-blue-v1 via-blue-800 to-blue-v1 animate-pulse text-white"

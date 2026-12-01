@@ -209,6 +209,7 @@ import HelpFaqs from "../pages/amrabad/user/information/HelpFaqs";
 import DepartmentAdmin from "../pages/admin/DepartmentAdmin/DepartmentAdmin";
 import AmrabadContactUs from "../pages/amrabad/user/information/AmrabadContactUs";
 import MainBannerCreation from "../pages/admin/banner/MainBannerCreation";
+import InstitutionalDiscount from "../pages/admin/nzp_services/InstitutionalDiscount";
 import WalkersPassReport from "../pages/admin/walkers_pass_report/WalkersPassReport";
 import WalkersPassSummaryreport from "../pages/admin/walkers_pass_summary_report/WalkersPassSummaryreport";
 import PaymentGatewayReport from "../components/rtc/rtc_reports/bus_pass_reports/payment_gateway_report/paymentGatewayReport";
@@ -227,6 +228,9 @@ import CityBusConsolidatedReport from "../components/rtc/rtc_reports/city_bus_re
 import CityBusIndividualReport from "../components/rtc/rtc_reports/city_bus_reports/city_bus_individual_report/CityBusIndividualReport";
 import CityBusPaymentTransactionsReport from "../components/rtc/rtc_reports/city_bus_reports/city_payment_transactions_report/CityBusPaymentTransactionsReport";
 import CityBusRefundTransactionsReport from "../components/rtc/rtc_reports/city_bus_reports/city_bus_refund_report/CityBusRefundTransactionsReport";
+import DayWiseBookingReport from "../components/nzp_reports/day_wise_booking_report/DayWiseBookingReport";
+import TicketBookingsTransactionReport from "../components/nzp_reports/ticket_bookings_transaction_report/TicketBookingsTransactionReport";
+import DeskWiseBookingReport from "../components/nzp_reports/desk_wise_booking_report/DeskWiseBookingReport";
 
 export const routes = [
   {
@@ -1012,6 +1016,10 @@ export const routes = [
     element: <ProtectedRoute element={<MainBannerCreation />} />,
   },
   {
+    path: "/institutional-discount",
+    element: <ProtectedRoute element={<InstitutionalDiscount />} />,
+  },
+  {
     path: "/android-ios-entries",
     element: <ProtectedRoute element={<AndroidIosForm />} />,
   },
@@ -1161,6 +1169,19 @@ export const routes = [
     element: (
       <ProtectedRoute element={<CityBusRefundTransactionsReport />} />
     ),
+  },
+  // NZP Reports
+  {
+    path: "/nzp-day-wise-booking-report",
+    element: <ProtectedRoute element={<DayWiseBookingReport />} />,
+  },
+  {
+    path: "/nzp-ticket-bookings-transaction-report",
+    element: <ProtectedRoute element={<TicketBookingsTransactionReport />} />,
+  },
+  {
+    path: "/nzp-desk-wise-booking-report",
+    element: <ProtectedRoute element={<DeskWiseBookingReport />} />,
   },
 
   //intercity admin routes

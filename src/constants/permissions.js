@@ -41,6 +41,7 @@ export const superAdminPermissions = [
   "bus-pass-sales-statement-report",
   "bus-pass-settlement-summary-report",
   "monthly-reports",
+  "institutional-discount",
   "banner",
   "pos-reports",
   "intercity-settlement-summary-report",
@@ -67,6 +68,10 @@ export const superAdminPermissions = [
   "amarabad-total-transaction",
   "pos-reports",
   "amrabad-view-transaction-track-order",
+  // NZP Reports
+  "nzp-day-wise-booking-report",
+  "nzp-ticket-bookings-transaction-report",
+  "nzp-desk-wise-booking-report",
 ];
 
 // ESD TECH
@@ -132,6 +137,15 @@ export const parkAdminPermissions = [
   "pos-reports",
   // "add-language",
   // "group-details",
+  
+];
+
+// NZP Reports — ROLE_ADMIN only when parkId matches TEST_ZOO_PARK_ID
+export const nzpReportPermissions = [
+  "nzp-day-wise-booking-report",
+  "nzp-ticket-bookings-transaction-report",
+  "nzp-desk-wise-booking-report",
+  "institutional-discount",
 ];
 
 // custom park admin permissions
@@ -167,6 +181,10 @@ export const BotanicalGardenParkAdminPermissions = [
   "walkers-pass-report",
   "walkers-pass-summary-report",
   "book-tickets",
+  // NZP Reports
+  "nzp-day-wise-booking-report",
+  "nzp-ticket-bookings-transaction-report",
+  "nzp-desk-wise-booking-report",
 ];
 
 
@@ -204,8 +222,13 @@ export const NehruZooPark = [
   "pos-individual-booking-reports",
   "pos-payment-transactions-reports",
   "book-tickets",
+  // "institutional-discount",
   // "Grievance-consolidate",
   "Grievance-Incident",
+  // NZP Reports
+  "nzp-day-wise-booking-report",
+  "nzp-ticket-bookings-transaction-report",
+  "nzp-desk-wise-booking-report",
 ];
 
 // support admin

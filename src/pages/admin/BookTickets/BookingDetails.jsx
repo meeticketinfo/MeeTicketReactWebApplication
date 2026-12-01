@@ -13,11 +13,9 @@ import TransactionProcessingLoader from "../../../components/bookings_management
 import useAuthStore from "../../../store/authStore";
 import { clearTestZooParkBookingDraft } from "../../../components/bookings_management/testZooParkBookingDraft";
 import { useQuantitiesStore } from "../../../store/quantitiesStore";
+import { TEST_ZOO_PARK_ID } from "../../../constants/appConfig";
 
 const normalizeText = (value) => String(value || "").trim();
-
-const isTestZooPark = (parkName) =>
-  normalizeText(parkName).toLowerCase() === "test zoo park";
 
 const NZP_TICKET_TERMS = [
   "Tickets once issued will not be cancelled or refunded or transferred to another date.",
@@ -31,16 +29,21 @@ const NZP_TICKET_TERMS = [
 
 const formatBookingDateTime = (value) => {
   if (!value) return "N/A";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return String(value).replace("T", " ").slice(0, 16);
+  const raw = String(value).trim();
+  // Already date-only or "DD-MM-YYYY HH:mm" / ISO with time → keep date part only
+  const dateOnlyMatch = raw.match(/^(\d{2}-\d{2}-\d{4})/);
+  if (dateOnlyMatch) return dateOnlyMatch[1];
+  const isoDateMatch = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoDateMatch) {
+    const [yyyy, mm, dd] = isoDateMatch[1].split("-");
+    return `${dd}-${mm}-${yyyy}`;
   }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return raw;
   const dd = String(date.getDate()).padStart(2, "0");
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   const yyyy = date.getFullYear();
-  const hh = String(date.getHours()).padStart(2, "0");
-  const min = String(date.getMinutes()).padStart(2, "0");
-  return `${dd}-${mm}-${yyyy} ${hh}:${min}`;
+  return `${dd}-${mm}-${yyyy}`;
 };
 
 const isAdultVariant = (bookingType = "") => {
@@ -111,7 +114,7 @@ export default function BookingDetails() {
   const fromBookingFlow = Boolean(location.state?.fromBookingFlow);
   const [bookingDetails, setBookingDetails] = useState(null);
   const [bookingDetailsResponse, setBookingDetailsResponse] = useState(null);
-
+  console.log("bookingDetailsResponse", bookingDetailsResponse);
   const {
     fetchCurrentBookingDetailsByBookingId,
     isFetchCurrentBookingDetailsLoading,
@@ -171,7 +174,14 @@ export default function BookingDetails() {
     decodedTokenData?.data?.ParkName ||
     "";
 
-  const useNewTicketPrint = isTestZooPark(parkName);
+  // Prefer booking response Park ID; fall back to token ParkId (not booking/service/facility IDs)
+  const parkId =
+    bookingDetailsResponse?.parkId ||
+    bookingDetailsResponse?.ParkId ||
+    decodedTokenData?.data?.ParkId ||
+    "";
+
+  const useNewTicketPrint = parkId === TEST_ZOO_PARK_ID;
 
   const adultChildSummaryRows = useMemo(
     () => buildAdultChildSummaryRows(bookingDetails || []),
@@ -185,6 +195,11 @@ export default function BookingDetails() {
     "Hyderabad - Telangana";
 
   const BookedByCounterName = bookingDetailsResponse?.bookedByCounterName|| "N/A";
+
+  const mobileNumber =
+    bookingDetailsResponse?.mobileNumber ||
+    bookingDetailsResponse?.MobileNumber ||
+    "N/A";
 
   // Booking ID – current API fields
   const bookingId =
@@ -214,6 +229,30 @@ export default function BookingDetails() {
           (Number(item?.amount) || 0) * (Number(item?.quantity) || 0)),
       0
     );
+
+  // Institutional booking fields from GetBookingDetailsByBookingId
+  const visitorTypeRaw =
+    bookingDetailsResponse?.visitorType ||
+    bookingDetailsResponse?.VisitorType ||
+    "";
+  // Only for TEST_ZOO_PARK_ID (480a194e-33bd-40b1-a84b-f6ca9b3f6c79)
+  const isInstitutionalBooking =
+    useNewTicketPrint && String(visitorTypeRaw).toLowerCase() === "institutional"
+  const inchargeName = useNewTicketPrint
+    ? bookingDetailsResponse?.extra_Details?.InchargeName ||
+      bookingDetailsResponse?.inchargeName ||
+      ""
+    : "";
+  const institutionName = useNewTicketPrint
+    ? bookingDetailsResponse?.extra_Details?.InstitutionName ||
+      bookingDetailsResponse?.extra_Details?.institutionName ||
+      ""
+    : "";
+  const institutionalType = useNewTicketPrint
+    ? bookingDetailsResponse?.extra_Details?.InstitutionalType ||
+      bookingDetailsResponse?.extra_Details?.institutionalType ||
+      ""
+    : "";
 
   // Existing (legacy) consolidated layout data
   const consolidatedData = [];
@@ -802,7 +841,7 @@ export default function BookingDetails() {
 
           <div className="flex justify-center">
             {useNewTicketPrint ? (
-              /* ========== NEW print layout: TEST ZOO PARK only ========== */
+              /* ========== NEW print layout: TEST_ZOO_PARK_ID only ========== */
               <div
                 aria-label="card"
                 className="p-3 rounded-md bg-white border border-gray-300 printable-card"
@@ -831,7 +870,7 @@ export default function BookingDetails() {
                   <div className="nzp-qr-wrap">
                     <div
                       style={{
-                        width: 200,
+                        width: '70%',
                         margin: "0 auto",
                         background: "#fff",
                         border: "1px solid #e5e7eb",
@@ -858,6 +897,10 @@ export default function BookingDetails() {
                   <div className="info-row">
                     <span className="info-label">Counter</span>
                     <span className="info-value">: {BookedByCounterName || "N/A"}</span>
+                  </div>
+                  <div className="info-row">
+                    <span className="info-label">Mobile Number</span>
+                    <span className="info-value">: {mobileNumber}</span>
                   </div>
                   <div className="info-row">
                     <span className="info-label">Amount ₹</span>
@@ -890,6 +933,28 @@ export default function BookingDetails() {
                     <span className="info-label">Payment Type</span>
                     <span className="info-value">: {paymentType}</span>
                   </div>
+                  {isInstitutionalBooking && (
+                    <>
+                      <div className="info-row">
+                        <span className="info-label">Institutional Type</span>
+                        <span className="info-value">
+                          : {institutionalType || "N/A"}
+                        </span>
+                      </div>
+                      <div className="info-row">
+                        <span className="info-label">Institution Name</span>
+                        <span className="info-value">
+                          : {institutionName || "N/A"}
+                        </span>
+                      </div>
+                      <div className="info-row">
+                        <span className="info-label">Incharge Name</span>
+                        <span className="info-value">
+                          : {inchargeName || "N/A"}
+                        </span>
+                      </div>
+                    </>
+                  )}
 
                   <div className="section-title">Ticket Summary</div>
                   {adultChildSummaryRows.length > 0 ? (
@@ -1002,7 +1067,10 @@ export default function BookingDetails() {
                           fontWeight: 800,
                         }}
                       >
-                        : {bookingDetailsResponse?.bookingDate || "N/A"}
+                        :{" "}
+                        {formatBookingDateTime(
+                          bookingDetailsResponse?.bookingDate
+                        )}
                       </span>
                     </div>
                     <div style={{ fontSize: 20, whiteSpace: "nowrap" }}>
