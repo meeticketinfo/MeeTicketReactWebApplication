@@ -393,6 +393,7 @@ export const API_ENDPOINTS = {
         GET_CITY_BUS_CONSOLIDATED_REPORT: `${MAVENCONNECT_API_BASE_URL}api/Report/GetCityBookingReport`,
         GET_CITY_BUS_REFUND_TRANSACTION_REPORT: `${MAVENCONNECT_API_BASE_URL}api/Report/GetCityRefundTransactionReport`,
         GET_CITY_STOPS: `${MAVENCONNECT_API_BASE_URL}api/Common/GetCityStops`,
+        GET_ALL_CITY_BUS_TYPES: `${MAVENCONNECT_API_BASE_URL}api/GetAllCityBusTypes`,
       },
     },
     GRIVEANCE_REPORTS: {

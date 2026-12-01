@@ -14,10 +14,6 @@ import {
 import { getEndOfCurrentDay, getStartOfCurrentDay } from "../../../../../utils/Helper";
 import { getTotalRowData } from "../../../../../utils/getTotalRowData";
 import {
-  CurrentBookingArrivalField,
-  CurrentBookingCityBusField,
-  CurrentBookingDepartureField,
-  CurrentBookingIntercityBusField,
   filterRecordsByIntercityBus,
 } from "../../current_bookings_reports/shared/CurrentBookingReportFilterFields";
 
@@ -42,9 +38,6 @@ function CityBusPaymentTransactionsList() {
     isFetchCityBusPaymentTransactionsData,
     CityBusPaymentTransactionsData,
     fetchCityBusPaymentTransactionsData,
-    fetchCityStops,
-    cityDepartureStages,
-    cityArrivalStages,
   } = useCityBusReportsStore();
 
   const {
@@ -55,23 +48,25 @@ function CityBusPaymentTransactionsList() {
     isFetchCurrentRegenerateTicketLoading,
   } = useCurrentPaymentTransactionStore();
 
-  const { fetchMavenRoutes, intercityStageNames } = useIntercityMastersStore();
+  const { fetchMavenRoutes } = useIntercityMastersStore();
 
   const buildFetchPayload = (filters = savedFilters) => ({
     startDate: filters?.fromDate ?? startOfDay,
     endDate: filters?.toDate ?? endOfDay,
-    paymentStatus: filters?.paymentStatus ? filters.paymentStatus : "",
+    paymentStatus:
+      filters?.paymentStatus !== undefined &&
+      filters?.paymentStatus !== null &&
+      filters?.paymentStatus !== ""
+        ? filters.paymentStatus
+        : "-1",
     phoneNumber: filters?.phoneNumber ? filters.phoneNumber : "",
-    arrivalLocation: filters?.arrivalLocation ? filters.arrivalLocation : "",
-    destinationLocation: filters?.destinationLocation
-      ? filters.destinationLocation
-      : "",
+    arrivalLocation: 0,
+    destinationLocation: 0,
   });
 
   useEffect(() => {
     fetchMavenRoutes();
-    fetchCityStops();
-  }, [fetchMavenRoutes, fetchCityStops]);
+  }, [fetchMavenRoutes]);
 
   useEffect(() => {
     fetchCityBusPaymentTransactionsData(buildFetchPayload());
@@ -97,16 +92,15 @@ function CityBusPaymentTransactionsList() {
     toDate: savedFilters?.toDate
       ? savedFilters.toDate
       : getCurrentDateEndTime(),
-    paymentStatus: savedFilters?.paymentStatus
-      ? savedFilters.paymentStatus
-      : null,
+    paymentStatus:
+      savedFilters?.paymentStatus !== undefined &&
+      savedFilters?.paymentStatus !== null &&
+      savedFilters?.paymentStatus !== ""
+        ? String(savedFilters.paymentStatus)
+        : "-1",
     phoneNumber: savedFilters?.phoneNumber ? savedFilters.phoneNumber : "",
-    arrivalLocation: savedFilters?.arrivalLocation
-      ? savedFilters.arrivalLocation
-      : 0,
-    destinationLocation: savedFilters?.destinationLocation
-      ? savedFilters.destinationLocation
-      : 0,
+    arrivalLocation: 0,
+    destinationLocation: 0,
     intercityBus: savedFilters?.intercityBus || "",
   };
 
@@ -118,10 +112,15 @@ function CityBusPaymentTransactionsList() {
     fetchCityBusPaymentTransactionsData({
       startDate: reportValues.fromDate,
       endDate: reportValues.toDate,
-      paymentStatus: reportValues.paymentStatus || "",
+      paymentStatus:
+        reportValues.paymentStatus !== undefined &&
+        reportValues.paymentStatus !== null &&
+        reportValues.paymentStatus !== ""
+          ? reportValues.paymentStatus
+          : "-1",
       phoneNumber: reportValues.phoneNumber || "",
-      destinationLocation: Number(values.destinationLocation) || 0,
-      arrivalLocation: Number(values.arrivalLocation) || 0,
+      destinationLocation: 0,
+      arrivalLocation: 0,
     });
   };
 
@@ -144,7 +143,7 @@ function CityBusPaymentTransactionsList() {
       {
         field: "orderID",
         headerName: "ORDER ID",
-        minWidth: 200,
+        minWidth: 240,
         flex: 1,
         headerClass: "text-blue-v2",
         valueFormatter: (params) => (params.value ? params.value : "N/A"),
@@ -158,10 +157,11 @@ function CityBusPaymentTransactionsList() {
         valueFormatter: (params) => (params.value ? params.value : "N/A"),
       },
       {
-        field: "TicketQuantity",
+        field: "TicketCount",
         headerName: "TICKET QUANTITY",
         minWidth: 150,
         flex: 1,
+        hide: false,
         headerClass: "text-blue-v2",
         valueFormatter: (params) =>
           params.value || params.value === 0 ? params.value : "N/A",
@@ -599,11 +599,6 @@ function CityBusPaymentTransactionsList() {
                     }}
                   />
                 </div>
-                <CurrentBookingCityBusField />
-                {/* <CurrentBookingIntercityBusField
-                  intercityStageNames={intercityStageNames}
-                  onValueChange={handleIntercityBusChange}
-                /> */}
                 <div>
                   <label className="block text-sm font-medium">
                     Payment Status
@@ -614,11 +609,12 @@ function CityBusPaymentTransactionsList() {
                     className={` block w-full px-2 py-1 border border-gray-300
              rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white text-sm`}
                   >
-                    <option value="">Select Payment Status</option>
-                    <option value="INITIATE">Initiate</option>
-                    <option value="INPROCESS">In Process</option>
-                    <option value="CONFIRMED">Confirmed</option>
-                    <option value="FAILED">Failed</option>
+                    <option value="-1">All</option>
+                    <option value="0">Pending</option>
+                    <option value="1">Paid</option>
+                    <option value="2">Failed</option>
+                    <option value="3">Refunded</option>
+                    <option value="4">Partially Refunded</option>
                   </Field>
                 </div>
                 <div>
@@ -650,15 +646,6 @@ function CityBusPaymentTransactionsList() {
                     }}
                   />
                 </div>
-                <CurrentBookingDepartureField
-                  departureStages={cityDepartureStages}
-                  name="destinationLocation"
-                  arrivalFieldName="arrivalLocation"
-                  setFieldValue={setFieldValue}
-                />
-                <CurrentBookingArrivalField
-                  arrivalStages={cityArrivalStages}
-                />
                 <div className="flex items-end gap-2 ">
                   <button
                     type="submit"
@@ -675,7 +662,7 @@ function CityBusPaymentTransactionsList() {
                         values: {
                           fromDate: getCurrentDateStartTime(),
                           toDate: getCurrentDateEndTime(),
-                          paymentStatus: "",
+                          paymentStatus: "-1",
                           phoneNumber: "",
                           arrivalLocation: 0,
                           destinationLocation: 0,
@@ -686,7 +673,7 @@ function CityBusPaymentTransactionsList() {
                       fetchCityBusPaymentTransactionsData({
                         startDate: getCurrentDateStartTime(),
                         endDate: getCurrentDateEndTime(),
-                        paymentStatus: "",
+                        paymentStatus: "-1",
                         phoneNumber: "",
                         arrivalLocation: 0,
                         destinationLocation: 0,

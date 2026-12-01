@@ -14,11 +14,7 @@ import { getTotalRowData } from "../../../../../utils/getTotalRowData";
 import { useCityBusReportsStore } from "../../../../../store/rtc/CityBusReportsStore";
 import { useCurrentPaymentTransactionStore } from "../../../../../store/rtc/CurrentPaymentTransactionStore";
 import { useIntercityMastersStore } from "../../../../../store/intercity/masters/intercityMastersStore";
-import {
-  CurrentBookingCityBusField,
-  CurrentBookingIntercityBusField,
-  filterRecordsByIntercityBus,
-} from "../../current_bookings_reports/shared/CurrentBookingReportFilterFields";
+import { filterRecordsByIntercityBus } from "../../current_bookings_reports/shared/CurrentBookingReportFilterFields";
 
 const REFUND_STATUS_OPTIONS = [
   { value: "-1", label: "ALL" },
@@ -26,6 +22,15 @@ const REFUND_STATUS_OPTIONS = [
   { value: "1", label: "Initiated" },
   { value: "2", label: "Refunded" },
   { value: "3", label: "Failed" },
+];
+
+const TRANSACTION_STATUS_OPTIONS = [
+  { value: "-1", label: "All" },
+  { value: "0", label: "PENDING" },
+  { value: "1", label: "PAID" },
+  { value: "2", label: "FAILED" },
+  { value: "3", label: "REFUNDED" },
+  { value: "4", label: "PARTIALLY REFUNDED" },
 ];
 
 const FILTERS_STORAGE_KEY = "city-bus-refund-inner-transaction-search-params";
@@ -53,7 +58,7 @@ function CityBusRefundTransactionsList() {
     isFetchCurrentPaymentTransactionRefundLoading,
   } = useCurrentPaymentTransactionStore();
 
-  const { fetchMavenRoutes, intercityStageNames } = useIntercityMastersStore();
+  const { fetchMavenRoutes } = useIntercityMastersStore();
 
   useEffect(() => {
     fetchMavenRoutes();
@@ -66,13 +71,22 @@ function CityBusRefundTransactionsList() {
     return status;
   };
 
+  const getTransactionStatusFromParams = () => {
+    const status =
+      searchParams.get("transactionStatus") ??
+      searchParams.get("TransactionStatus");
+    if (status === null || status === "") return "-1";
+    return status;
+  };
+
   const buildFetchPayload = () => ({
     fromDate: cleanString(searchParams.get("fromDate"), "_", ":") || fromDate,
     toDate: cleanString(searchParams.get("toDate"), "_", ":") || toDate,
     mobileNumber: searchParams.get("mobileNumber") || "",
     pnrNumber: searchParams.get("pnrNumber") || "",
-    paymentMode: searchParams.get("paymentMode") || "",
+    paymentMode: "",
     refundStatus: getRefundStatusFromParams(),
+    transactionStatus: getTransactionStatusFromParams(),
   });
 
   const loadRefundTransactionsReport = () => {
@@ -104,12 +118,12 @@ function CityBusRefundTransactionsList() {
     intercityBus: searchParams.get("intercityBus") || "",
     mobileNumber: searchParams.get("mobileNumber") || "",
     pnrNumber: searchParams.get("pnrNumber") || "",
-    paymentMode: searchParams.get("paymentMode") || "",
     refundStatus: getRefundStatusFromParams(),
+    transactionStatus: getTransactionStatusFromParams(),
   };
 
   const onSubmit = (values) => {
-    const { intercityBus, ...reportValues } = values;
+    const { intercityBus, paymentMode, ...reportValues } = values;
     const newSearchParams = new URLSearchParams();
     Object.keys(reportValues).forEach((key) => {
       const value = reportValues[key];
@@ -121,6 +135,10 @@ function CityBusRefundTransactionsList() {
       }
     });
     newSearchParams.set("refundStatus", String(values.refundStatus ?? "-1"));
+    newSearchParams.set(
+      "transactionStatus",
+      String(values.transactionStatus ?? "-1")
+    );
     if (intercityBus) {
       newSearchParams.set("intercityBus", intercityBus);
     }
@@ -244,6 +262,7 @@ function CityBusRefundTransactionsList() {
       {
         field: "modeofPayment",
         headerName: "PAYMENT MODE",
+        hide: true,
         maxWidth: 150,
         headerClass: "text-blue-v2",
         valueFormatter: (params) => params.value ?? "N/A",
@@ -259,6 +278,7 @@ function CityBusRefundTransactionsList() {
       {
         field: "orderID",
         headerName: "ORDER ID",
+        minWidth: 220,
         headerClass: "text-blue-v2",
         valueFormatter: (params) => params.value || "N/A",
       },
@@ -393,11 +413,6 @@ function CityBusRefundTransactionsList() {
                 min={values.fromDate}
               />
             </div>
-            <CurrentBookingCityBusField />
-            {/* <CurrentBookingIntercityBusField
-              intercityStageNames={intercityStageNames}
-              onValueChange={handleIntercityBusChange}
-            /> */}
             <div>
               <label
                 htmlFor="mobileNumber"
@@ -433,21 +448,6 @@ function CityBusRefundTransactionsList() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700">
-                Payment Mode
-              </label>
-              <Field
-                as="select"
-                name="paymentMode"
-                className="mt-1 block w-full px-2 py-1 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white text-sm"
-              >
-                <option value="">All</option>
-                <option value="Credit Card">Credit Card</option>
-                <option value="UPI">UPI</option>
-                <option value="Cash">Cash</option>
-              </Field>
-            </div>
-            <div>
               <label
                 htmlFor="refundStatus"
                 className="block text-xs font-medium text-gray-700"
@@ -466,6 +466,25 @@ function CityBusRefundTransactionsList() {
                 ))}
               </Field>
             </div>
+            {/* <div>
+              <label
+                htmlFor="transactionStatus"
+                className="block text-xs font-medium text-gray-700"
+              >
+                Transaction Status
+              </label>
+              <Field
+                as="select"
+                name="transactionStatus"
+                className="mt-1 block w-full px-2 py-1 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white text-sm"
+              >
+                {TRANSACTION_STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Field>
+            </div> */}
             <div className="flex items-end">
               <button
                 type="submit"

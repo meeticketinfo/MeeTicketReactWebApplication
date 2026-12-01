@@ -13,9 +13,7 @@ import { useIntercityMastersStore } from "../../../../../store/intercity/masters
 import { useCityBusReportsStore } from "../../../../../store/rtc/CityBusReportsStore";
 import {
   CurrentBookingArrivalField,
-  CurrentBookingCityBusField,
   CurrentBookingDepartureField,
-  CurrentBookingIntercityBusField,
   filterRecordsByIntercityBus,
 } from "../../current_bookings_reports/shared/CurrentBookingReportFilterFields";
 
@@ -32,6 +30,8 @@ const defaultFilterValues = () => ({
   orderId: "",
   transactionId: "",
   typeOfBus: "",
+  bookingStatus: "-1",
+  paymentStatus: "-1",
   departureLocation: 0,
   arrivalLocation: 0,
   intercityBus: "",
@@ -50,13 +50,7 @@ const CityBusConsolidatedList = () => {
     cityArrivalStages,
   } = useCityBusReportsStore();
 
-  const {
-    fetchIntercityBusTypesData,
-    fetchIntercitySeatLayoutsData,
-    IntercityBusTypesData,
-    fetchMavenRoutes,
-    intercityStageNames,
-  } = useIntercityMastersStore();
+  const { fetchMavenRoutes } = useIntercityMastersStore();
 
   const initialValues = {
     ...defaultFilterValues(),
@@ -64,16 +58,9 @@ const CityBusConsolidatedList = () => {
   };
 
   useEffect(() => {
-    fetchIntercityBusTypesData();
-    fetchIntercitySeatLayoutsData();
     fetchMavenRoutes();
     fetchCityStops();
-  }, [
-    fetchIntercityBusTypesData,
-    fetchIntercitySeatLayoutsData,
-    fetchMavenRoutes,
-    fetchCityStops,
-  ]);
+  }, [fetchMavenRoutes, fetchCityStops]);
 
   useEffect(() => {
     fetchCityBusConsolidateData({
@@ -87,6 +74,8 @@ const CityBusConsolidatedList = () => {
       orderId: savedFilters?.orderId ?? "",
       transactionId: savedFilters?.transactionId ?? "",
       typeOfBus: savedFilters?.typeOfBus ?? "",
+      bookingStatus: savedFilters?.bookingStatus ?? "-1",
+      paymentStatus: savedFilters?.paymentStatus ?? "-1",
       departureLocation: savedFilters?.departureLocation ?? "",
       arrivalLocation: savedFilters?.arrivalLocation ?? "",
     });
@@ -124,6 +113,8 @@ const CityBusConsolidatedList = () => {
       orderId: "",
       transactionId: "",
       typeOfBus: "",
+      bookingStatus: "-1",
+      paymentStatus: "-1",
       departureLocation: 0,
       arrivalLocation: 0,
     });
@@ -367,13 +358,14 @@ const CityBusConsolidatedList = () => {
       {
         field: "OrderID",
         headerName: "ORDER ID",
-        minWidth: 160,
+        minWidth: 220,
         headerClass: "text-blue-v2",
         valueFormatter: (params) => displayValue(params.value),
       },
       {
         field: "PaymentMode",
         headerName: "PAYMENT MODE",
+        hide: true,
         minWidth: 140,
         headerClass: "text-blue-v2",
         valueFormatter: (params) => displayValue(params.value),
@@ -539,11 +531,6 @@ const CityBusConsolidatedList = () => {
                   }}
                 />
               </div>
-              <CurrentBookingCityBusField />
-              {/* <CurrentBookingIntercityBusField
-                intercityStageNames={intercityStageNames}
-                onValueChange={(value) => setIntercityBusFilter(value || "")}
-              /> */}
               <div>
                 <label className="block text-xs font-medium text-gray-700 uppercase">
                   Mobile No
@@ -570,38 +557,39 @@ const CityBusConsolidatedList = () => {
                   placeholder="Enter PNR"
                 />
               </div>
-              {/* <div>
-                <label className="block text-xs font-medium text-gray-700 uppercase">
-                  Type of Bus
-                </label>
-                <Field
-                  as="select"
-                  name="typeOfBus"
-                  className="mt-1 block w-full px-2 py-1 border uppercase border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white text-sm"
-                >
-                  <option value="">All</option>
-                  {IntercityBusTypesData?.filter((item) => item.isActive).map(
-                    (item) => (
-                      <option key={item.busTypesName} value={item.busTypesName}>
-                        {item.busTypesName}
-                      </option>
-                    )
-                  )}
-                </Field>
-              </div> */}
               <div>
                 <label className="block text-xs font-medium text-gray-700 uppercase">
-                  Payment Mode
+                  Booking Status
                 </label>
                 <Field
                   as="select"
-                  name="paymentMode"
+                  name="bookingStatus"
                   className="mt-1 block w-full px-2 py-1 border uppercase border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white text-sm"
                 >
-                  <option value="">All</option>
-                  <option value="Credit Card">Credit Card</option>
-                  <option value="UPI">UPI</option>
-                  <option value="Cash">Cash</option>
+                  <option value="-1">All</option>
+                  <option value="0">Pending</option>
+                  <option value="1">Confirmed</option>
+                  <option value="2">Used</option>
+                  <option value="3">Expired</option>
+                  <option value="4">Cancelled</option>
+                  <option value="5">Failed</option>
+                </Field>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 uppercase">
+                  Payment Status
+                </label>
+                <Field
+                  as="select"
+                  name="paymentStatus"
+                  className="mt-1 block w-full px-2 py-1 border uppercase border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white text-sm"
+                >
+                  <option value="-1">All</option>
+                  <option value="0">Pending</option>
+                  <option value="1">Paid</option>
+                  <option value="2">Failed</option>
+                  <option value="3">Refunded</option>
+                  <option value="4">Partially Refunded</option>
                 </Field>
               </div>
               <div>

@@ -5,10 +5,9 @@ import apiService from "../../services/apiService";
 import { formatDateOnly, naToEmpty } from "../../utils/Helper";
 
 const CITY_BUS_CONSOLIDATED_REPORT = API_ENDPOINTS.REPORTS.RTC_REPORTS.CITY_BUS_REPORTS.GET_CITY_BUS_CONSOLIDATED_REPORT;
-const CITY_BUS_REFUND_TRANSACTION_REPORT =
-  API_ENDPOINTS.REPORTS.RTC_REPORTS.CITY_BUS_REPORTS.GET_CITY_BUS_REFUND_TRANSACTION_REPORT;
-const CITY_STOPS =
-  API_ENDPOINTS.REPORTS.RTC_REPORTS.CITY_BUS_REPORTS.GET_CITY_STOPS;
+const CITY_BUS_REFUND_TRANSACTION_REPORT = API_ENDPOINTS.REPORTS.RTC_REPORTS.CITY_BUS_REPORTS.GET_CITY_BUS_REFUND_TRANSACTION_REPORT;
+const CITY_STOPS = API_ENDPOINTS.REPORTS.RTC_REPORTS.CITY_BUS_REPORTS.GET_CITY_STOPS;
+const CITY_BUS_TYPES = API_ENDPOINTS.REPORTS.RTC_REPORTS.CITY_BUS_REPORTS.GET_ALL_CITY_BUS_TYPES;
 
 const REFUND_STATUS_LABELS = {
   "-1": "ALL",
@@ -24,9 +23,19 @@ const getRefundStatusLabel = (status) => {
   return REFUND_STATUS_LABELS[key] ?? String(status);
 };
 
+const parseRefundStatus = (value, fallback = -1) => {
+  if (value === undefined || value === null || value === "") return fallback;
+  const num = Number(value);
+  return Number.isNaN(num) ? fallback : num;
+};
+
 const buildCityRefundReportBody = (payload = {}) => {
   const refundStatus = payload?.refundStatus ?? payload?.RefundStatus ?? -1;
   const paymentMode = payload?.paymentMode ?? payload?.PaymentMode ?? "";
+  const transactionStatus = parseRefundStatus(
+    payload?.transactionStatus ?? payload?.TransactionStatus,
+    -1
+  );
   const mobileNo =
     payload?.mobileNumber ||
     payload?.mobileNo ||
@@ -40,6 +49,7 @@ const buildCityRefundReportBody = (payload = {}) => {
     ToDate: formatDateOnly(payload?.toDate || payload?.ToDate),
     PaymentMode: paymentMode || "ALL",
     RefundStatus: Number(refundStatus),
+    TransactionStatus: transactionStatus,
   };
 
   if (mobileNo) {
@@ -117,9 +127,47 @@ const resolveDateType = (payload = {}) => {
   return "BOOKING";
 };
 
+const resolveBusType = (payload = {}) => {
+  const raw = payload?.BusType ?? payload?.busType ?? "";
+  // All / empty / legacy ServiceTypeID 0 → "" (existing All-option convention)
+  if (
+    raw === null ||
+    raw === undefined ||
+    raw === "" ||
+    raw === 0 ||
+    raw === "0" ||
+    raw === "All" ||
+    raw === "ALL"
+  ) {
+    return "";
+  }
+  return String(raw);
+};
+
 const buildCityBookingReportParams = (payload = {}, reportType) => {
+  const resolvedReportType = payload?.reportType || reportType;
+  const paymentStatusRaw = payload?.paymentStatus;
+  let passengerTypeID = Number(payload?.passengerTypeID || 0) || 0;
+
+  // CONSOLIDATED and TRANSACTION: Payment Status filter value goes in PassengerTypeID
+  if (
+    resolvedReportType === "CONSOLIDATED" ||
+    resolvedReportType === "TRANSACTION"
+  ) {
+    if (
+      paymentStatusRaw !== undefined &&
+      paymentStatusRaw !== null &&
+      paymentStatusRaw !== ""
+    ) {
+      const paymentStatus = Number(paymentStatusRaw);
+      passengerTypeID = Number.isNaN(paymentStatus) ? -1 : paymentStatus;
+    } else {
+      passengerTypeID = -1;
+    }
+  }
+
   const params = {
-    ReportType: payload?.reportType || reportType,
+    ReportType: resolvedReportType,
     DateType: resolveDateType(payload),
     FromDate: formatDateOnly(
       payload?.fromDate || payload?.startDate || payload?.FromDate
@@ -127,14 +175,17 @@ const buildCityBookingReportParams = (payload = {}, reportType) => {
     ToDate: formatDateOnly(
       payload?.toDate || payload?.endDate || payload?.ToDate
     ),
-    ServiceTypeID:
-      Number(payload?.serviceTypeID || payload?.typeOfBus || payload?.busType || 0) ||
-      0,
-    PassengerTypeID: Number(payload?.passengerTypeID || 0) || 0,
+    ServiceTypeID: 0,
+    PassengerTypeID: passengerTypeID,
   };
 
+  // BusType (BusTypeName string) only for Individual report
+  if (resolvedReportType === "INDIVIDUAL") {
+    params.BusType = resolveBusType(payload);
+  }
+
   const paymentMode = payload?.paymentMode || "";
-  const bookingStatusRaw = payload?.bookingStatus ?? payload?.paymentStatus;
+  const bookingStatusRaw = payload?.bookingStatus;
   const fromStageID =
     Number(
       payload?.fromStageBoardingID ||
@@ -164,6 +215,22 @@ const buildCityBookingReportParams = (payload = {}, reportType) => {
     if (!Number.isNaN(bookingStatus)) {
       params.BookingStatus = bookingStatus;
     }
+  }
+  // Payment Status: 0 Pending, 1 Paid, 2 Failed, 3 Refunded, 4 Partially Refunded (All = -1)
+  // Unchanged for every report type, including CONSOLIDATED
+  if (
+    paymentStatusRaw !== undefined &&
+    paymentStatusRaw !== null &&
+    paymentStatusRaw !== ""
+  ) {
+    const paymentStatus = Number(paymentStatusRaw);
+    if (!Number.isNaN(paymentStatus)) {
+      params.PaymentStatus = paymentStatus;
+    } else {
+      params.PaymentStatus = -1;
+    }
+  } else if (reportType === "TRANSACTION") {
+    params.PaymentStatus = -1;
   }
   if (fromStageID) params.FromStageID = fromStageID;
   if (toStageID) params.ToStageID = toStageID;
@@ -392,6 +459,67 @@ const fetchCityBookingReport = async (
 };
 
 export const useCityBusReportsStore = create((set) => ({
+  // ----------------- City Bus Types (GetAllCityBusTypes) -----------------
+  cityBusTypesData: [],
+  isFetchCityBusTypes: false,
+  cityBusTypesError: null,
+  fetchCityBusTypes: async () => {
+    set({ isFetchCityBusTypes: true, cityBusTypesError: null });
+    try {
+      const response = await apiService.get(
+        CITY_BUS_TYPES,
+        {},
+        { token: "AmxsG7zkJB", Accept: "application/json" }
+      );
+
+      let busTypesList = [];
+      if (response?.data?.Data != null) {
+        const parsed =
+          typeof response.data.Data === "string"
+            ? JSON.parse(response.data.Data)
+            : response.data.Data;
+        busTypesList = Array.isArray(parsed)
+          ? parsed
+          : parsed?.Table || parsed?.table || [];
+      } else if (Array.isArray(response?.data)) {
+        busTypesList = response.data;
+      } else if (Array.isArray(response?.data?.result)) {
+        busTypesList = response.data.result;
+      }
+
+      const cityBusTypesData = busTypesList
+        .map((item) => {
+          const busTypeName =
+            item?.BusTypeName ||
+            item?.busTypeName ||
+            item?.ServiceName ||
+            item?.serviceName ||
+            "";
+          return busTypeName
+            ? { BusTypeName: String(busTypeName).trim() }
+            : null;
+        })
+        .filter(Boolean)
+        .filter(
+          (item, index, arr) =>
+            arr.findIndex((x) => x.BusTypeName === item.BusTypeName) === index
+        )
+        .sort((a, b) => a.BusTypeName.localeCompare(b.BusTypeName));
+
+      set({ cityBusTypesData, cityBusTypesError: null });
+      return { response: cityBusTypesData };
+    } catch (error) {
+      console.error("Error fetching city bus types:", error);
+      const message =
+        error?.message || "Failed to load city bus types";
+      toast.error(message);
+      set({ cityBusTypesData: [], cityBusTypesError: message });
+      return { response: [] };
+    } finally {
+      set({ isFetchCityBusTypes: false });
+    }
+  },
+
   // ----------------- City Stops (Departure / Arrival) -----------------
   cityDepartureStages: [],
   cityArrivalStages: [],

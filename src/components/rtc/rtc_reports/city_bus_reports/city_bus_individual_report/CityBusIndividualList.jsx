@@ -15,9 +15,7 @@ import { useIntercityMastersStore } from "../../../../../store/intercity/masters
 import { useCityBusReportsStore } from "../../../../../store/rtc/CityBusReportsStore";
 import {
   CurrentBookingArrivalField,
-  CurrentBookingCityBusField,
   CurrentBookingDepartureField,
-  CurrentBookingIntercityBusField,
   filterRecordsByIntercityBus,
 } from "../../current_bookings_reports/shared/CurrentBookingReportFilterFields";
 
@@ -56,33 +54,32 @@ const CityBusIndividualList = () => {
     fetchCityStops,
     cityDepartureStages,
     cityArrivalStages,
+    fetchCityBusTypes,
+    cityBusTypesData,
+    isFetchCityBusTypes,
+    cityBusTypesError,
   } = useCityBusReportsStore();
 
-  const {
-    fetchIntercityBusTypesData,
-    fetchIntercitySeatLayoutsData,
-    IntercitySeatLayoutsData,
-    IntercityBusTypesData,
-    fetchMavenRoutes,
-    intercityStageNames,
-  } = useIntercityMastersStore();
+  const { fetchMavenRoutes } = useIntercityMastersStore();
+
+  // Legacy filters stored ServiceTypeID numbers; BusType now expects BusTypeName
+  const savedBusType = naToEmpty(savedFilters?.busType);
+  const normalizedSavedBusType =
+    !savedBusType || savedBusType === "0" || /^\d+$/.test(String(savedBusType))
+      ? ""
+      : savedBusType;
 
   const initialValues = {
     ...defaultFilterValues(),
     ...(savedFilters || {}),
+    busType: normalizedSavedBusType,
   };
 
   useEffect(() => {
-    fetchIntercityBusTypesData();
-    fetchIntercitySeatLayoutsData();
+    fetchCityBusTypes();
     fetchMavenRoutes();
     fetchCityStops();
-  }, [
-    fetchIntercityBusTypesData,
-    fetchIntercitySeatLayoutsData,
-    fetchMavenRoutes,
-    fetchCityStops,
-  ]);
+  }, [fetchCityBusTypes, fetchMavenRoutes, fetchCityStops]);
 
   useEffect(() => {
     fetchCityBusIndividualData({
@@ -96,7 +93,7 @@ const CityBusIndividualList = () => {
       orderId: naToEmpty(savedFilters?.orderId) || "",
       transactionId: naToEmpty(savedFilters?.transactionId) || "",
       seatLayoutType: naToEmpty(savedFilters?.seatLayoutType) || "",
-      busType: naToEmpty(savedFilters?.busType) || "",
+      busType: normalizedSavedBusType,
       bookingStatus: savedFilters?.bookingStatus ?? "",
       departureLocation: savedFilters?.departureLocation ?? "",
       arrivalLocation: savedFilters?.arrivalLocation ?? "",
@@ -232,16 +229,6 @@ const CityBusIndividualList = () => {
           const value = naToEmpty(params.value);
           if (!value || String(value).trim() === "") return "N/A";
           return String(value).toUpperCase();
-        },
-      },
-      {
-        field: "gender",
-        headerName: "GENDER",
-        minWidth: 120,
-        headerClass: "text-blue-v2",
-        valueFormatter: (params) => {
-          const value = naToEmpty(params.value);
-          return value ? String(value).toUpperCase() : "N/A";
         },
       },
       {
@@ -544,12 +531,6 @@ const CityBusIndividualList = () => {
                   onChange={(e) => setFieldValue("toDate", e.target.value)}
                 />
               </div>
-              <CurrentBookingCityBusField labelClassName="block text-xs font-medium text-gray-700" />
-              {/* <CurrentBookingIntercityBusField
-                intercityStageNames={intercityStageNames}
-                labelClassName="block text-xs font-medium text-gray-700"
-                onValueChange={(value) => setIntercityBusFilter(value || "")}
-              /> */}
               <div>
                 <label className="block text-xs font-medium text-gray-700">
                   Mobile No
@@ -565,60 +546,42 @@ const CityBusIndividualList = () => {
                   }}
                 />
               </div>
-              {/* <div>
+              <div>
                 <label className="block text-xs font-medium text-gray-700">
-                  Type of Bus
+                  Bus Type
                 </label>
                 <Field
                   as="select"
                   name="busType"
-                  className="mt-1 block w-full px-2 py-1 uppercase border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white text-sm"
+                  disabled={isFetchCityBusTypes}
+                  className="mt-1 block w-full px-2 py-1 uppercase border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white text-sm disabled:bg-gray-100 disabled:cursor-wait"
                 >
                   <option value="">All</option>
-                  {IntercityBusTypesData?.filter((item) => item.isActive).map(
-                    (item) => (
-                      <option key={item.busTypesName} value={item.busTypesName}>
-                        {item.busTypesName}
-                      </option>
-                    )
+                  {isFetchCityBusTypes && (
+                    <option value="" disabled>
+                      Loading bus types...
+                    </option>
                   )}
-                </Field>
-              </div> */}
-              {/* <div>
-                <label className="block text-xs font-medium text-gray-700">
-                  Seat Layout type
-                </label>
-                <Field
-                  as="select"
-                  name="seatLayoutType"
-                  className="mt-1 block w-full px-2 py-1 uppercase border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white text-sm"
-                >
-                  <option value="">All</option>
-                  {IntercitySeatLayoutsData?.filter((item) => item.isActive).map(
-                    (item) => (
-                      <option
-                        key={item.seatLayoutTypesName}
-                        value={item.seatLayoutTypesName}
-                      >
-                        {item.seatLayoutTypesName}
-                      </option>
-                    )
+                  {!isFetchCityBusTypes && cityBusTypesError && (
+                    <option value="" disabled>
+                      Failed to load bus types
+                    </option>
                   )}
-                </Field>
-              </div> */}
-              <div>
-                <label className="block text-xs font-medium text-gray-700">
-                  Payment Mode
-                </label>
-                <Field
-                  as="select"
-                  name="paymentMode"
-                  className="mt-1 block w-full px-2 py-1 border uppercase border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white text-sm"
-                >
-                  <option value="">All</option>
-                  <option value="Credit Card">Credit Card</option>
-                  <option value="UPI">UPI</option>
-                  <option value="Cash">Cash</option>
+                  {!isFetchCityBusTypes &&
+                    !cityBusTypesError &&
+                    cityBusTypesData?.length === 0 && (
+                      <option value="" disabled>
+                        No bus types available
+                      </option>
+                    )}
+                  {cityBusTypesData?.map((item) => (
+                    <option
+                      key={item.BusTypeName}
+                      value={item.BusTypeName}
+                    >
+                      {item.BusTypeName}
+                    </option>
+                  ))}
                 </Field>
               </div>
               <div>
