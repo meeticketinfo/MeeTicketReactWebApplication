@@ -8,6 +8,7 @@ import { Pagination } from "swiper/modules";
 import { useUserBookingStore } from "../../../../store/amrabad/user/userBookingStore";
 import PackageDetailShimmer from "../../shimmer/PackageDetailShimmer";
 import { getFormattedDate } from "../../../../utils/Helper";
+import { isSameDayPackage } from "../sameDayPackages";
 
 const formatRupee = (amount) =>
   `₹${Number(amount).toLocaleString("en-IN")}`;
@@ -220,7 +221,9 @@ const PackageDetail = () => {
 
                     <div className="">
                       <div className="text-gray-500 text-sm md:text-base mb-1">Check-Out Time:</div>
-                      <div className="text-sm md:text-base font-semibold text-gray-800"> {GetPackageDetail?.twoDayItinerarySchedule?.checkOutTime}</div>
+                      <div className="text-sm md:text-base font-semibold text-gray-800"> {isSameDayPackage(packageId)
+                        ? String(GetPackageDetail?.twoDayItinerarySchedule?.checkOutTime ?? "").replace(/next day/gi, "Same Day")
+                        : GetPackageDetail?.twoDayItinerarySchedule?.checkOutTime}</div>
                     </div>
                   </div>
                 </div>

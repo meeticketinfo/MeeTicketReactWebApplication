@@ -3,6 +3,7 @@ import { IoArrowForwardCircleOutline } from "react-icons/io5";
 import { Link } from "react-router-dom";
 import HouseCardShimmer from "./houseShimmer/HouseCardShimmer";
 import { convertTo12HourFormat } from "../../../../utils/Helper";
+import { isSameDayPackage } from "../sameDayPackages";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination } from "swiper/modules";
 import { toast } from "react-toastify";
@@ -293,7 +294,7 @@ const ListView = ({ houses, isRoomsByPackageIdLoading, userPackage, fromDate, to
                               Check-Out Time:
                             </div>
                             <div className="font-bold text-[#272628] text-sm">
-                              {convertTo12HourFormat(userPackage?.checkOutTime)} (Next Day)
+                              {convertTo12HourFormat(userPackage?.checkOutTime)} ({isSameDayPackage(userPackage?.packageId) ? "Same Day" : "Next Day"})
                             </div>
                           </div>
                         </div>

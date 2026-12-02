@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { formatDateTimeToReadable } from "../../../../../../utils/Helper";
 import { downloadTicketReliable } from "../amrabadBookingHistory/pdfDownloader";
 import DeccaanTrailsLogo from "../../../../../../images/user/DeccanTrailsLogo.png";
+import { isSameDayPackage } from "../../../sameDayPackages";
 
 const formatDateTime = (dateString) => {
   if (!dateString) return '';
@@ -391,8 +392,7 @@ const TicketViewDetails = ({ isScrolled = false }) => {
                 <li className="flex items-start gap-2 text-[#7B7979]">
                   <span className="text-black mt-1">•</span>
                   <span>
-                    Check-in is at {formatTimeOnly(GetTicketViewDetails?.bookingItems?.[0]?.checkIn) || '12:30 PM'} and check-out is by {formatTimeOnly(GetTicketViewDetails?.bookingItems?.[0]?.checkOut) || '10:00 AM'} the next
-                    day. Please be punctual to join scheduled safari and trek
+                    Check-in is at {formatTimeOnly(GetTicketViewDetails?.bookingItems?.[0]?.checkIn) || '12:30 PM'} and check-out is by {formatTimeOnly(GetTicketViewDetails?.bookingItems?.[0]?.checkOut) || '10:00 AM'} {isSameDayPackage(GetTicketViewDetails?.bookingItems?.[0]?.packageId) ? "the same day" : "the next day"}. Please be punctual to join scheduled safari and trek
                     activities.
                   </span>
                 </li>

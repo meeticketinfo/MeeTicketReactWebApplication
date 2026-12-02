@@ -216,7 +216,12 @@ export const downloadTicketAsTextPDF = async (filename = 'amrabad-ticket.pdf') =
     
     pdf.setFontSize(9);
     pdf.setFont(undefined, 'normal');
-    const instructions = [
+    const domInstructions = Array.from(document.querySelectorAll('.ticket-container li'))
+      .map((item) => item.innerText.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .map((text) => (text.startsWith('•') ? text : `• ${text}`));
+
+    const instructions = domInstructions.length > 0 ? domInstructions : [
       '• Check-in is at 12:30 PM and check-out is by 10:00 AM the next day.',
       '• Valid Government ID proof is mandatory for all guests at check-in.',
       '• Evening Jungle Safari and morning forest trek are included in your package.',
