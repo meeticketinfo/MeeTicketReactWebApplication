@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import AgGridTable from "../../../components/tables/AgGridTable";
 import { Field, Form, Formik } from "formik";
 import {
@@ -13,10 +13,14 @@ import { useDepartmentTypesStore } from "../../../store/masters/departmentTypesS
 import useAuthStore from "../../../store/authStore";
 import { useParkStore } from "../../../store/masters/parksStore";
 import ForestDeptDepartmentSync from "../../../components/common/ForestDeptDepartmentSync";
+import { TEST_ZOO_PARK_ID } from "../../../constants/appConfig";
+import { sortRowsByDateAsc } from "../../../utils/Helper";
 function CompletedBookingsReportList() {
-  const { roleDetails } = useAuthStore();
+  const { roleDetails, decodedTokenData } = useAuthStore();
 
   const role = roleDetails?.name;
+  const parkId = decodedTokenData?.data?.ParkId;
+  const isTestZooPark = parkId === TEST_ZOO_PARK_ID;
   const {
     fetchCompleteBookingsReport,
     allCompleteBookingsReports,
@@ -138,6 +142,12 @@ function CompletedBookingsReportList() {
       },
     ];
   }, []);
+
+  // Test Zoo Park only: oldest → newest by Purchase Date & Time
+  const tableRowData = useMemo(() => {
+    const rows = allCompleteBookingsReports || [];
+    return isTestZooPark ? sortRowsByDateAsc(rows, "purchaseDate") : rows;
+  }, [allCompleteBookingsReports, isTestZooPark]);
 
   const [columnDefs] = useState([
     {
@@ -720,10 +730,11 @@ function CompletedBookingsReportList() {
       <AgGridTable
         ExportName="Completed Bookings Details"
         isFetchLoading={isCompleteBookingsReportsLoading}
-        rowData={allCompleteBookingsReports || []}
+        rowData={tableRowData}
         columnDefs={columnDefs}
         getPagePinnedBottomRowData={getPagePinnedBottomRowData}
         showPdfExport={true}
+        defaultPageSize500={isTestZooPark}
         // onPageChange={handlePageChange}
         // totalRecords={totalEntityBookingRecords}
         // enableAdvancedFilter={true}

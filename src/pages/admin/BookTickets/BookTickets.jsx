@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import AdminLayout from "../../../layouts/AdminLayout";
 import AgGridTable from "../../../components/tables/AgGridTable"; // Adjust import path as needed
 import { useBookingsStore } from "../../../store/masters/bookingsStore";
@@ -7,6 +7,7 @@ import { formatToCurrency } from "../../../utils/TypographyHelper";
 import {
   getEndOfCurrentDay,
   getStartOfCurrentDay,
+  sortRowsByDateAsc,
 } from "../../../utils/Helper";
 import BackButton from "../../../components/BackButton";
 import useAuthStore from "../../../store/authStore";
@@ -23,6 +24,7 @@ import { useFacilityStore } from "../../../store/masters/facilitiesStore";
 import { useServiceStore } from "../../../store/masters/servicesStore";
 import PopupModal from "../../../components/utils/popup_modal/PopupModal";
 import ForestDeptDepartmentSync from "../../../components/common/ForestDeptDepartmentSync";
+import { TEST_ZOO_PARK_ID } from "../../../constants/appConfig";
 
 export default function AdminBookings() {
   const [openModal, setOpenModal] = useState(false);
@@ -72,6 +74,7 @@ export default function AdminBookings() {
   const isCounterEnabled = decodedTokenData?.data?.IsWebCounter;
   console.log("isCounterEnabled", isCounterEnabled);
   const parkId = decodedTokenData?.data?.ParkId;
+  const isTestZooPark = parkId === TEST_ZOO_PARK_ID;
   useEffect(() => {
     fetchAllBookings();
 
@@ -156,6 +159,12 @@ export default function AdminBookings() {
       ),
     },
   ], []);
+
+  // Test Zoo Park only: oldest → newest by Booking Date
+  const tableRowData = useMemo(() => {
+    const rows = allEntityBookings || [];
+    return isTestZooPark ? sortRowsByDateAsc(rows, "validityDate") : rows;
+  }, [allEntityBookings, isTestZooPark]);
 
   const [columnDefs] = useState([
     {
@@ -811,13 +820,14 @@ export default function AdminBookings() {
             <AgGridTable
               ExportName="Individual Booking Details"
               isFetchLoading={isFetchEntityBookingsLoading}
-              rowData={allEntityBookings || []}
+              rowData={tableRowData}
               columnDefs={columnDefs}
               getPagePinnedBottomRowData={getPagePinnedBottomRowData}
               showPdfExport={true}
               // onPageChange={handlePageChange}
               totalRecords={totalEntityBookingRecords}
               enableAdvancedFilter={true}
+              defaultPageSize500={isTestZooPark}
             />
           </div>
         ) : (

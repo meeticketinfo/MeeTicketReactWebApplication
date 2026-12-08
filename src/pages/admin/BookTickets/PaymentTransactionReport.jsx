@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import AdminLayout from "../../../layouts/AdminLayout";
 import AgGridTable from "../../../components/tables/AgGridTable";
 import { Formik, Form, Field, ErrorMessage } from "formik";
@@ -21,6 +21,8 @@ import useAuthStore from "../../../store/authStore";
 import { useParkStore } from "../../../store/masters/parksStore";
 import ForestDeptDepartmentSync from "../../../components/common/ForestDeptDepartmentSync";
 import { ROLE_PARKS_ADMIN } from "../../../constants/permissions";
+import { TEST_ZOO_PARK_ID } from "../../../constants/appConfig";
+import { sortRowsByDateAsc } from "../../../utils/Helper";
 
 function PaymentTransactionReport() {
   const userObject = JSON.parse(localStorage.getItem("PaymentTransactions"));
@@ -49,9 +51,11 @@ function PaymentTransactionReport() {
     allParks,
     fetchAllParks,
   } = useParkStore();
-  const { roleDetails } = useAuthStore();
+  const { roleDetails, decodedTokenData } = useAuthStore();
 
   const role = roleDetails?.name;
+  const parkId = decodedTokenData?.data?.ParkId;
+  const isTestZooPark = parkId === TEST_ZOO_PARK_ID;
 
   const { allEntityTypes, fetchAllEntityTypes } = useEntityTypesStore();
   const { allDepartmentTypes, fetchAllDepartmentTypes } =
@@ -152,6 +156,12 @@ function PaymentTransactionReport() {
       },
     ];
   }, []);
+
+  // Test Zoo Park only: oldest → newest by Created / Payment Date & Time
+  const tableRowData = useMemo(() => {
+    const rows = allTransactionPaymentReports || [];
+    return isTestZooPark ? sortRowsByDateAsc(rows, "createdDate") : rows;
+  }, [allTransactionPaymentReports, isTestZooPark]);
 
   const [columnDefs] = useState([
     {
@@ -924,12 +934,13 @@ function PaymentTransactionReport() {
           <AgGridTable
             ExportName="Payment Transactions"
             isFetchLoading={isTransactionPaymentReportsLoading}
-            rowData={allTransactionPaymentReports || []}
+            rowData={tableRowData}
             columnDefs={columnDefs}
             getPagePinnedBottomRowData={getPagePinnedBottomRowData}
             // onPageChange={handlePageChange}
             // totalRecords={totalEntityBookingRecords}
             enableAdvancedFilter={true}
+            defaultPageSize500={isTestZooPark}
           />
         </div>
         <PopupModal

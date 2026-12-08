@@ -5,6 +5,8 @@ import { getCurrentDate } from "../../../utils/TypographyHelper";
 import { displayValue } from "../../../utils/Helper";
 import { getTotalRowData } from "../../../utils/getTotalRowData";
 import { useNzpReportsStore } from "../../../store/nzp/NzpReportsStore";
+import useAuthStore from "../../../store/authStore";
+import { TEST_ZOO_PARK_ID } from "../../../constants/appConfig";
 
 const FILTERS_STORAGE_KEY = "nzp-desk-wise-booking-filters";
 
@@ -80,6 +82,9 @@ const enrichDeskWiseSuccessRows = (rows = []) =>
 
 const DeskWiseBookingList = () => {
   const savedFilters = JSON.parse(localStorage.getItem(FILTERS_STORAGE_KEY));
+  const { decodedTokenData } = useAuthStore();
+  const parkId = decodedTokenData?.data?.ParkId;
+  const isTestZooPark = parkId === TEST_ZOO_PARK_ID;
   const {
     fetchDeskWiseBookingData,
     clearDeskWiseBookingData,
@@ -278,6 +283,7 @@ const DeskWiseBookingList = () => {
           showSearch={true}
           isPagination={true}
           tableHeight={550}
+          defaultPageSize500={isTestZooPark}
         />
       )}
     </div>

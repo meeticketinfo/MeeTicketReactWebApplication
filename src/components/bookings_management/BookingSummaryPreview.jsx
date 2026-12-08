@@ -262,6 +262,7 @@ export const BookingSummaryPreview = () => {
       : calculateSelectedItemsTotal(selectedItems);
 
     // Only for AddBookingDetails / AddBookingDetailsForWireless / AddBookingDetailswithCash
+    // VisitorType: Institutional | Foreigner | null (Citizen)
     const institutionalPayload = draft?.isInstitutional
       ? {
           VisitorType: "Institutional",
@@ -278,7 +279,10 @@ export const BookingSummaryPreview = () => {
               ? Number(governmentDiscountPercent) || 0
               : Number(draft.institutionalDiscountPercent) || 0,
         }
-      : {};
+      : {
+          VisitorType:
+            draft?.visitorType === "foreigner" ? "Foreigner" : null,
+        };
 
     // Base booking DTO without institutional fields (safe for ParkTransaction / QR APIs)
     const baseBookingPaylod = {

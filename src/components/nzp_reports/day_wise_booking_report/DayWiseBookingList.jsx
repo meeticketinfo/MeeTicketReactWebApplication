@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Formik, Form, Field } from "formik";
 import AgGridTable from "../../tables/AgGridTable";
 import { getCurrentDate } from "../../../utils/TypographyHelper";
-import { displayValue } from "../../../utils/Helper";
+import { displayValue, sortRowsByDateAsc } from "../../../utils/Helper";
 import { getTotalRowData } from "../../../utils/getTotalRowData";
 import { useNzpReportsStore } from "../../../store/nzp/NzpReportsStore";
+import useAuthStore from "../../../store/authStore";
+import { TEST_ZOO_PARK_ID } from "../../../constants/appConfig";
 
 const FILTERS_STORAGE_KEY = "nzp-day-wise-booking-filters";
 
@@ -77,6 +79,9 @@ const enrichDayWiseRows = (rows = []) =>
 
 const DayWiseBookingList = () => {
   const savedFilters = JSON.parse(localStorage.getItem(FILTERS_STORAGE_KEY));
+  const { decodedTokenData } = useAuthStore();
+  const parkId = decodedTokenData?.data?.ParkId;
+  const isTestZooPark = parkId === TEST_ZOO_PARK_ID;
   const {
     fetchDayWiseBookingData,
     clearDayWiseBookingData,
@@ -263,13 +268,17 @@ const DayWiseBookingList = () => {
   useEffect(() => {
     if (!hasSearched) return;
     const enrichedRows = enrichDayWiseRows(dayWiseBookingData || []);
+    // Test Zoo Park only: oldest → newest by Booking Date
+    const sortedRows = isTestZooPark
+      ? sortRowsByDateAsc(enrichedRows, "bookingDate")
+      : enrichedRows;
     const { columnDefs: nextColumnDefs } = getTotalRowData(
-      enrichedRows,
+      sortedRows,
       columnDefs
     );
-    setGridData(enrichedRows);
+    setGridData(sortedRows);
     setGridColumnDefs(nextColumnDefs);
-  }, [dayWiseBookingData, columnDefs, hasSearched]);
+  }, [dayWiseBookingData, columnDefs, hasSearched, isTestZooPark]);
 
   const getPagePinnedBottomRowData = useCallback(
     (displayedRows = []) => {
@@ -361,6 +370,7 @@ const DayWiseBookingList = () => {
           showSearch={true}
           isPagination={true}
           tableHeight={550}
+          defaultPageSize500={isTestZooPark}
         />
       )}
     </div>

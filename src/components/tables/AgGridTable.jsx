@@ -33,7 +33,10 @@ const AgGridTable = ({
   SetcurrentPage,
   showSearch = true,
   showPdfExport = false,
+  /** When true, default page size is 500 (Test Zoo Park reports). Otherwise 20. */
+  defaultPageSize500 = false,
 }) => {
+  const paginationPageSize = defaultPageSize500 ? 500 : 20;
   const { activePage, setActivePage } = usePaginationStore();
   const { quickFilterText, setQuickFilterText } = useAggridStore();
   console.log("pageLimit", pageLimit,totalCount);
@@ -78,6 +81,12 @@ const AgGridTable = ({
   useEffect(() => {
     setQuickFilterText("");
   }, []);
+
+  useEffect(() => {
+    if (gridApi && isPaginationEnabled) {
+      gridApi.setGridOption?.("paginationPageSize", paginationPageSize);
+    }
+  }, [gridApi, isPaginationEnabled, paginationPageSize]);
 
   useEffect(() => {
     if (gridApi && getPagePinnedBottomRowData) {
@@ -538,7 +547,7 @@ const AgGridTable = ({
           rowData={rowData}
           gridOptions={gridOptions}
           pagination={isPaginationEnabled}
-          paginationPageSize={20}
+          paginationPageSize={paginationPageSize}
           paginationPageSizeSelector={[20, 50, 100, 500, 1000]}
           excelStyles={[
             {

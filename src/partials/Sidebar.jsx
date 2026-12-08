@@ -116,9 +116,17 @@ function Sidebar({ variant = "default" }) {
     } else if (role === "ROLE_ADMIN") {
       const basePermissions =
         parkId === "100" ? CustomParkAdminPermissions : parkAdminPermissions;
-      return [TEST_ZOO_PARK_ID].includes(parkId)
+      const withNzp = [TEST_ZOO_PARK_ID].includes(parkId)
         ? [...basePermissions, ...nzpReportPermissions]
         : basePermissions;
+      // Test Zoo Park Location Admin: hide Walker's Pass reports
+      return [TEST_ZOO_PARK_ID].includes(parkId)
+        ? withNzp.filter(
+            (permission) =>
+              permission !== "walkers-pass-report" &&
+              permission !== "walkers-pass-summary-report",
+          )
+        : withNzp;
     } else if (role === "ROLE_NODALOFFICER") {
       return nodalOfficerPermissions;
     } else if (role === "ROLE_METROADMIN") {
@@ -133,9 +141,16 @@ function Sidebar({ variant = "default" }) {
       return Amrabad;
     } else if (role === "Role_DeptAdmin") {
       return Department;
-    }else if (role === "ROLE_COUNTERLOGIN") {
-      return BotanicalGardenParkAdminPermissions;
-    }else if(role==='Role_ForestDeptAdmin'){
+    } else if (role === "ROLE_COUNTERLOGIN") {
+      // Test Zoo Park Counter User: hide Walker's Pass reports
+      return [TEST_ZOO_PARK_ID].includes(parkId)
+        ? BotanicalGardenParkAdminPermissions.filter(
+            (permission) =>
+              permission !== "walkers-pass-report" &&
+              permission !== "walkers-pass-summary-report",
+          )
+        : BotanicalGardenParkAdminPermissions;
+    } else if (role === "Role_ForestDeptAdmin") {
       return ForestDeptAdmin;
     } else if (role === "Role_ParksAdmin") {
       return ParksAdmin;

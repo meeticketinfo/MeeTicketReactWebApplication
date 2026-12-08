@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Formik, Form, Field } from "formik";
 import AgGridTable from "../../tables/AgGridTable";
 import { getCurrentDate } from "../../../utils/TypographyHelper";
-import { displayValue } from "../../../utils/Helper";
+import { displayValue, sortRowsByDateAsc } from "../../../utils/Helper";
 import { getTotalRowData } from "../../../utils/getTotalRowData";
 import { useNzpReportsStore } from "../../../store/nzp/NzpReportsStore";
+import useAuthStore from "../../../store/authStore";
+import { TEST_ZOO_PARK_ID } from "../../../constants/appConfig";
 
 const FILTERS_STORAGE_KEY = "nzp-ticket-bookings-transaction-filters";
 
@@ -111,6 +113,9 @@ const enrichAdultChildAmountRows = (rows = []) =>
 
 const TicketBookingsTransactionList = () => {
   const savedFilters = JSON.parse(localStorage.getItem(FILTERS_STORAGE_KEY));
+  const { decodedTokenData } = useAuthStore();
+  const parkId = decodedTokenData?.data?.ParkId;
+  const isTestZooPark = parkId === TEST_ZOO_PARK_ID;
   const {
     fetchTicketBookingsTransactionData,
     clearTicketBookingsTransactionData,
@@ -172,7 +177,28 @@ const TicketBookingsTransactionList = () => {
           return params.node.rowIndex + 1;
         },
       },
-      textCol("createdBy", "Created By", 120),
+      {
+        field: "createdBy",
+        headerName: "Created By",
+        minWidth: 120,
+        headerClass: "text-blue-v2",
+        valueGetter: (params) => {
+          if (params.data?.isTotal) return "";
+          const bookingSource = String(
+            params.data?.bookingSource ?? ""
+          ).trim();
+          if (bookingSource === "MeeTicketApp") {
+            return params.data?.mobileNumber;
+          }
+          return params.data?.createdBy;
+        },
+        valueFormatter: (params) =>
+          params.value === null ||
+          params.value === undefined ||
+          params.value === ""
+            ? "-"
+            : displayValue(params.value),
+      },
       {
         field: "visitorType",
         headerName: "Visitor Type",
@@ -236,7 +262,34 @@ const TicketBookingsTransactionList = () => {
             ? "-"
             : params.value,
       },
-      textCol("mobileNumber", "Mobile Number", 140),
+      {
+        field: "mobileNumber",
+        headerName: "Mobile Number",
+        minWidth: 140,
+        headerClass: "text-blue-v2",
+        // Prefix with ' so Excel exports as text and keeps "+448519876372"
+        // instead of scientific notation (4.4852E+11)
+        valueGetter: (params) => {
+          if (params.data?.isTotal) return "";
+          const value = params.data?.mobileNumber;
+          if (value === null || value === undefined || value === "") {
+            return null;
+          }
+          const mobile = String(value).trim();
+          return mobile ? `'${mobile}` : null;
+        },
+        valueFormatter: (params) => {
+          if (
+            params.value === null ||
+            params.value === undefined ||
+            params.value === ""
+          ) {
+            return "-";
+          }
+          // Hide the Excel text-prefix apostrophe in the grid UI
+          return displayValue(String(params.value).replace(/^'/, ""));
+        },
+      },
       textCol("transactionID", "Transaction ID", 160),
       {
         headerName: "Payment Information",
@@ -287,13 +340,17 @@ const TicketBookingsTransactionList = () => {
     const enrichedRows = enrichAdultChildAmountRows(
       ticketBookingsTransactionData || []
     );
+    // Test Zoo Park only: oldest → newest by Purchase Date & Time
+    const sortedRows = isTestZooPark
+      ? sortRowsByDateAsc(enrichedRows, "purchaseDate")
+      : enrichedRows;
     const { columnDefs: nextColumnDefs } = getTotalRowData(
-      enrichedRows,
+      sortedRows,
       columnDefs
     );
-    setGridData(enrichedRows);
+    setGridData(sortedRows);
     setGridColumnDefs(nextColumnDefs);
-  }, [ticketBookingsTransactionData, columnDefs, hasSearched]);
+  }, [ticketBookingsTransactionData, columnDefs, hasSearched, isTestZooPark]);
 
   const getPagePinnedBottomRowData = useCallback(
     (displayedRows = []) => {
@@ -405,6 +462,7 @@ const TicketBookingsTransactionList = () => {
           showSearch={true}
           isPagination={true}
           tableHeight={550}
+          defaultPageSize500={isTestZooPark}
         />
       )}
     </div>

@@ -386,3 +386,36 @@ export const displayValue = (value) => {
   if (!value || value === "N/A" || value === "NA") return "N/A";
   return value;
 };
+
+/** Parse a date/datetime to epoch ms; null for empty/invalid values. */
+export const getDateTimeValue = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  if (value instanceof Date) {
+    const time = value.getTime();
+    return Number.isNaN(time) ? null : time;
+  }
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+  const parsed = new Date(value);
+  const time = parsed.getTime();
+  return Number.isNaN(time) ? null : time;
+};
+
+/**
+ * Ascending chronological sort by a date/datetime field (oldest → newest).
+ * Null/empty/invalid dates are placed last. Total rows stay at the end.
+ */
+export const sortRowsByDateAsc = (rows, dateField) => {
+  if (!Array.isArray(rows) || !dateField) return rows || [];
+  return [...rows].sort((a, b) => {
+    if (a?.isTotal && !b?.isTotal) return 1;
+    if (b?.isTotal && !a?.isTotal) return -1;
+    const timeA = getDateTimeValue(a?.[dateField]);
+    const timeB = getDateTimeValue(b?.[dateField]);
+    if (timeA === null && timeB === null) return 0;
+    if (timeA === null) return 1;
+    if (timeB === null) return -1;
+    return timeA - timeB;
+  });
+};
