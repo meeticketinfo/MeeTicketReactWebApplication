@@ -101,6 +101,8 @@ const enrichAdultChildAmountRows = (rows = []) =>
       enriched[`${prefix}AmountRs`] =
         toNum(row[`${prefix}AdultAmount`]) + toNum(row[`${prefix}ChildAmount`]);
     });
+    enriched.aquariumUnits =
+      toNum(row.aquariumAdultUnit) + toNum(row.aquariumChildUnit);
     enriched.cameraServicesAmountRs =
       toNum(row.stillCameraAmount) +
       toNum(row.stillVideoCameraAmount) +
@@ -328,7 +330,15 @@ const TicketBookingsTransactionList = () => {
       adultChildServiceGroup("Safari – Non AC", "safariNonAcBus"),
       adultChildServiceGroup("Safari – AC", "safariAcBus"),
       adultChildServiceGroup("Toy Train", "toyTrain"),
-      adultChildServiceGroup("Aquarium", "aquarium"),
+      {
+        headerName: "Aquarium",
+        headerClass: "text-blue-v2 text-center",
+        marryChildren: true,
+        children: [
+          numericCol("aquariumUnits", "Adult/Child", 110),
+          numericCol("aquariumAmountRs", "Amount (Rs.)", 120),
+        ],
+      },
       adultChildServiceGroup("Nocturnal Animal House", "nocturnalAnimalHouse"),
       adultChildServiceGroup("Reptile House", "reptileHouse"),
     ],

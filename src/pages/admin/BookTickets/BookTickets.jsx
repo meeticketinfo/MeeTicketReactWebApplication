@@ -26,6 +26,14 @@ import PopupModal from "../../../components/utils/popup_modal/PopupModal";
 import ForestDeptDepartmentSync from "../../../components/common/ForestDeptDepartmentSync";
 import { TEST_ZOO_PARK_ID } from "../../../constants/appConfig";
 
+// Leading apostrophe is consumed by the existing Excel export and is not shown.
+const mobileValueForExport = (value) => {
+  const text = String(value);
+  return text.startsWith("'") ? text : `'${text}`;
+};
+
+const displayMobileNumber = (value) => String(value ?? "").replace(/^'/, "");
+
 export default function AdminBookings() {
   const [openModal, setOpenModal] = useState(false);
   const [isBookingDate, setIsBookingDate] = useState(false);
@@ -193,9 +201,18 @@ export default function AdminBookings() {
       headerName: "User Mobile Number",
       // flex: 1,
       headerClass: "text-blue-v2",
+      valueGetter: (params) => {
+        if (isTotalRow(params)) return "";
+        const value = params.data?.userPhoneNumber;
+        if (value === null || value === undefined || String(value).trim() === "") {
+          return "";
+        }
+        return mobileValueForExport(value);
+      },
       valueFormatter: (params) => {
         if (isTotalRow(params)) return "";
-        return !params.value || params.value.trim() === "" ? "N/A" : params.value;
+        const value = displayMobileNumber(params.value);
+        return !value || value.trim() === "" ? "N/A" : value;
       },
     },
     {

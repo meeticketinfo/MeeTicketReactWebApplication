@@ -15,6 +15,15 @@ import { useParkStore } from "../../../store/masters/parksStore";
 import ForestDeptDepartmentSync from "../../../components/common/ForestDeptDepartmentSync";
 import { TEST_ZOO_PARK_ID } from "../../../constants/appConfig";
 import { sortRowsByDateAsc } from "../../../utils/Helper";
+
+// Leading apostrophe is consumed by the existing Excel export and is not shown.
+const mobileValueForExport = (value) => {
+  const text = String(value);
+  return text.startsWith("'") ? text : `'${text}`;
+};
+
+const displayMobileNumber = (value) => String(value ?? "").replace(/^'/, "");
+
 function CompletedBookingsReportList() {
   const { roleDetails, decodedTokenData } = useAuthStore();
 
@@ -243,9 +252,18 @@ function CompletedBookingsReportList() {
       headerName: "Mobile Number",
       // flex: 1,
       headerClass: "text-blue-v2",
+      valueGetter: (params) => {
+        if (isTotalRow(params)) return "";
+        const value = params.data?.mobileNumber;
+        if (value === null || value === undefined || String(value).trim() === "") {
+          return "";
+        }
+        return mobileValueForExport(value);
+      },
       valueFormatter: (params) => {
         if (isTotalRow(params)) return "";
-        return !params.value || params.value.trim() === "" ? "N/A" : params.value;
+        const value = displayMobileNumber(params.value);
+        return !value || value.trim() === "" ? "N/A" : value;
       },
     },
     {

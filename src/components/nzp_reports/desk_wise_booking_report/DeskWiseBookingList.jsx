@@ -10,10 +10,75 @@ import { TEST_ZOO_PARK_ID } from "../../../constants/appConfig";
 
 const FILTERS_STORAGE_KEY = "nzp-desk-wise-booking-filters";
 
-const defaultFilterValues = () => ({
+const VISITOR_TYPE_OPTIONS = [
+  { value: "All", label: "All" },
+  { value: "MeeTicketApp", label: "MeeTicketApp" },
+  { value: "Citizen", label: "Citizen" },
+  { value: "Foreigner", label: "Foreigner" },
+  { value: "Institutional", label: "Institutional" },
+];
+
+const CREATED_BY_OPTIONS = [
+  { value: "All", label: "All" },
+  { value: "MeeTicketApp", label: "MeeTicketApp" },
+  { value: "Counter", label: "Counter" },
+];
+
+const COUNTER_LOGIN_ROLE = "ROLE_COUNTERLOGIN";
+
+const getVisitorTypeOptions = (isCounterLogin) =>
+  isCounterLogin
+    ? VISITOR_TYPE_OPTIONS.filter((option) => option.value !== "MeeTicketApp")
+    : VISITOR_TYPE_OPTIONS;
+
+const getCreatedByOptions = (isCounterLogin) =>
+  isCounterLogin
+    ? CREATED_BY_OPTIONS.filter((option) => option.value === "Counter")
+    : CREATED_BY_OPTIONS;
+
+const resolveVisitorType = (value, isCounterLogin) => {
+  const visitorType = value || "All";
+  if (isCounterLogin && visitorType === "MeeTicketApp") return "All";
+  return visitorType;
+};
+
+const resolveCreatedBy = (value, isCounterLogin) =>
+  isCounterLogin ? "Counter" : value || "All";
+
+const defaultFilterValues = (isCounterLogin = false) => ({
   bookingFromDate: getCurrentDate(),
   bookingToDate: getCurrentDate(),
+  visitorType: "All",
+  createdBy: isCounterLogin ? "Counter" : "All",
 });
+
+const matchesVisitorType = (row, filter) => {
+  if (!filter || filter === "All") return true;
+  return (
+    String(row?.visitorType ?? "").trim().toLowerCase() ===
+    String(filter).trim().toLowerCase()
+  );
+};
+
+const matchesCreatedBy = (row, filter) => {
+  if (!filter || filter === "All") return true;
+  const value = String(row?.createdBy ?? "").trim();
+  const lower = value.toLowerCase();
+  if (filter === "MeeTicketApp") {
+    return lower === "meeticketapp" || /^\d+$/.test(value);
+  }
+  if (filter === "Counter") {
+    return Boolean(value) && lower !== "meeticketapp" && !/^\d+$/.test(value);
+  }
+  return true;
+};
+
+const filterReportRows = (rows = [], filters = {}) =>
+  (rows || []).filter(
+    (row) =>
+      matchesVisitorType(row, filters.visitorType) &&
+      matchesCreatedBy(row, filters.createdBy)
+  );
 
 const numericCol = (field, headerName, minWidth = 130) => ({
   field,
@@ -82,7 +147,11 @@ const enrichDeskWiseSuccessRows = (rows = []) =>
 
 const DeskWiseBookingList = () => {
   const savedFilters = JSON.parse(localStorage.getItem(FILTERS_STORAGE_KEY));
-  const { decodedTokenData } = useAuthStore();
+  const { decodedTokenData, roleDetails } = useAuthStore();
+  const role = roleDetails?.name;
+  const isCounterLogin = role === COUNTER_LOGIN_ROLE;
+  const visitorTypeOptions = getVisitorTypeOptions(isCounterLogin);
+  const createdByOptions = getCreatedByOptions(isCounterLogin);
   const parkId = decodedTokenData?.data?.ParkId;
   const isTestZooPark = parkId === TEST_ZOO_PARK_ID;
   const {
@@ -93,35 +162,58 @@ const DeskWiseBookingList = () => {
   } = useNzpReportsStore();
 
   const initialValues = {
-    ...defaultFilterValues(),
+    ...defaultFilterValues(isCounterLogin),
     bookingFromDate:
       savedFilters?.bookingFromDate ||
       savedFilters?.fromDate ||
       getCurrentDate(),
     bookingToDate:
       savedFilters?.bookingToDate || savedFilters?.toDate || getCurrentDate(),
+    visitorType: resolveVisitorType(savedFilters?.visitorType, isCounterLogin),
+    createdBy: resolveCreatedBy(savedFilters?.createdBy, isCounterLogin),
   };
 
   const [gridData, setGridData] = useState([]);
   const [gridColumnDefs, setGridColumnDefs] = useState([]);
   const [hasSearched, setHasSearched] = useState(false);
+  const [activeFilters, setActiveFilters] = useState({
+    visitorType: initialValues.visitorType,
+    createdBy: initialValues.createdBy,
+  });
 
   const handleSearch = (values) => {
     if (new Date(values.bookingFromDate) > new Date(values.bookingToDate)) {
       return;
     }
+    const visitorType = resolveVisitorType(values.visitorType, isCounterLogin);
+    const createdBy = resolveCreatedBy(values.createdBy, isCounterLogin);
+    const filtersToStore = {
+      ...values,
+      visitorType,
+      createdBy,
+    };
     setHasSearched(true);
-    localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(values));
+    setActiveFilters({
+      visitorType,
+      createdBy,
+    });
+    localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(filtersToStore));
     fetchDeskWiseBookingData({
       bookingFromDate: values.bookingFromDate,
       bookingToDate: values.bookingToDate,
+      visitorType,
+      createdBy,
     });
   };
 
   const handleReset = (setValues) => {
-    const resetValues = defaultFilterValues();
+    const resetValues = defaultFilterValues(isCounterLogin);
     localStorage.removeItem(FILTERS_STORAGE_KEY);
     setValues(resetValues);
+    setActiveFilters({
+      visitorType: resetValues.visitorType,
+      createdBy: resetValues.createdBy,
+    });
     setHasSearched(false);
     clearDeskWiseBookingData();
     setGridData([]);
@@ -184,13 +276,14 @@ const DeskWiseBookingList = () => {
   useEffect(() => {
     if (!hasSearched) return;
     const enrichedRows = enrichDeskWiseSuccessRows(deskWiseBookingData || []);
+    const filteredRows = filterReportRows(enrichedRows, activeFilters);
     const { columnDefs: nextColumnDefs } = getTotalRowData(
-      enrichedRows,
+      filteredRows,
       columnDefs
     );
-    setGridData(enrichedRows);
+    setGridData(filteredRows);
     setGridColumnDefs(nextColumnDefs);
-  }, [deskWiseBookingData, columnDefs, hasSearched]);
+  }, [deskWiseBookingData, columnDefs, hasSearched, activeFilters]);
 
   const getPagePinnedBottomRowData = useCallback(
     (displayedRows = []) => {
@@ -212,7 +305,7 @@ const DeskWiseBookingList = () => {
         enableReinitialize
       >
         {({ values, setFieldValue, setValues }) => (
-          <Form className="grid grid-cols-1 md:grid-cols-4 gap-3 py-3">
+          <Form className="grid grid-cols-1 md:grid-cols-6 gap-3 py-3">
             <div>
               <label
                 htmlFor="bookingFromDate"
@@ -251,6 +344,45 @@ const DeskWiseBookingList = () => {
                   setFieldValue("bookingToDate", e.target.value);
                 }}
               />
+            </div>
+            <div>
+              <label
+                htmlFor="visitorType"
+                className="block text-xs font-medium text-gray-700 uppercase"
+              >
+                Visitor Type
+              </label>
+              <Field
+                as="select"
+                name="visitorType"
+                className="mt-1 block w-full px-2 py-1 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white text-sm"
+              >
+                {visitorTypeOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Field>
+            </div>
+            <div>
+              <label
+                htmlFor="createdBy"
+                className="block text-xs font-medium text-gray-700 uppercase"
+              >
+                Created By
+              </label>
+              <Field
+                as="select"
+                name="createdBy"
+                disabled={isCounterLogin}
+                className="mt-1 block w-full px-2 py-1 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white text-sm disabled:bg-gray-100 disabled:cursor-not-allowed"
+              >
+                {createdByOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Field>
             </div>
             <div className="flex items-end gap-2">
               <button

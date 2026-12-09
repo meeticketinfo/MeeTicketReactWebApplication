@@ -34,6 +34,19 @@ const extractParkBookingReportList = (response) => {
   return [];
 };
 
+const normalizeReportVisitorType = (rows = []) =>
+  (rows || []).map((row) => {
+    if (!row || typeof row !== "object") return row;
+    const bookingSource = String(row.bookingSource ?? "").trim();
+    if (bookingSource === "MeeTicketApp") {
+      return {
+        ...row,
+        visitorType: "MeeTicketApp",
+      };
+    }
+    return row;
+  });
+
 export const useNzpReportsStore = create((set) => ({
   dayWiseBookingData: [],
   isFetchDayWiseBookingData: false,
@@ -44,12 +57,29 @@ export const useNzpReportsStore = create((set) => ({
       const fromDate =
         payload.fromDate || payload.bookingFromDate || "";
       const toDate = payload.toDate || payload.bookingToDate || "";
+      const visitorType = String(payload.visitorType ?? "").trim();
+      const createdBy = String(payload.createdBy ?? "").trim();
+
+      const isMeeTicketAppVisitorType =
+        visitorType.toLowerCase() === "meeticketapp";
 
       const requestBody = {
         reportType: "DAYWISE",
         fromDate: toIsoStartOfDay(fromDate),
         toDate: toIsoEndOfDay(toDate),
         mobileNumber: "",
+        visitorType:
+          !visitorType ||
+          visitorType.toLowerCase() === "all" ||
+          isMeeTicketAppVisitorType
+            ? null
+            : visitorType,
+        BookingSource:
+          !createdBy || createdBy.toLowerCase() === "all"
+            ? isMeeTicketAppVisitorType
+              ? "MeeTicketApp"
+              : null
+            : createdBy,
       };
 
       const response = await apiService.post(
@@ -57,7 +87,9 @@ export const useNzpReportsStore = create((set) => ({
         requestBody
       );
 
-      const reportData = extractParkBookingReportList(response);
+      const reportData = normalizeReportVisitorType(
+        extractParkBookingReportList(response)
+      );
       set({
         dayWiseBookingData: reportData,
         isFetchDayWiseBookingData: false,
@@ -134,12 +166,29 @@ export const useNzpReportsStore = create((set) => ({
       const fromDate =
         payload.fromDate || payload.bookingFromDate || "";
       const toDate = payload.toDate || payload.bookingToDate || "";
+      const visitorType = String(payload.visitorType ?? "").trim();
+      const createdBy = String(payload.createdBy ?? "").trim();
+
+      const isMeeTicketAppVisitorType =
+        visitorType.toLowerCase() === "meeticketapp";
 
       const requestBody = {
         reportType: "DESKWISE_SUCCESS",
         fromDate: toIsoStartOfDay(fromDate),
         toDate: toIsoEndOfDay(toDate),
         mobileNumber: "",
+        visitorType:
+          !visitorType ||
+          visitorType.toLowerCase() === "all" ||
+          isMeeTicketAppVisitorType
+            ? null
+            : visitorType,
+        BookingSource:
+          !createdBy || createdBy.toLowerCase() === "all"
+            ? isMeeTicketAppVisitorType
+              ? "MeeTicketApp"
+              : null
+            : createdBy,
       };
 
       const response = await apiService.post(
@@ -147,7 +196,9 @@ export const useNzpReportsStore = create((set) => ({
         requestBody
       );
 
-      const reportData = extractParkBookingReportList(response);
+      const reportData = normalizeReportVisitorType(
+        extractParkBookingReportList(response)
+      );
       set({
         deskWiseBookingData: reportData,
         isFetchDeskWiseBookingData: false,

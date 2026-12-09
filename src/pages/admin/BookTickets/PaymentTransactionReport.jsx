@@ -24,6 +24,14 @@ import { ROLE_PARKS_ADMIN } from "../../../constants/permissions";
 import { TEST_ZOO_PARK_ID } from "../../../constants/appConfig";
 import { sortRowsByDateAsc } from "../../../utils/Helper";
 
+// Leading apostrophe is consumed by the existing Excel export and is not shown.
+const mobileValueForExport = (value) => {
+  const text = String(value);
+  return text.startsWith("'") ? text : `'${text}`;
+};
+
+const displayMobileNumber = (value) => String(value ?? "").replace(/^'/, "");
+
 function PaymentTransactionReport() {
   const userObject = JSON.parse(localStorage.getItem("PaymentTransactions"));
 
@@ -230,9 +238,18 @@ function PaymentTransactionReport() {
       headerName: "Mobile No.",
       maxWidth: "110",
       headerClass: "text-blue-v2",
+      valueGetter: (params) => {
+        if (isTotalRow(params)) return "";
+        const value = params.data?.phonE_NUMBER;
+        if (value === null || value === undefined || String(value).trim() === "") {
+          return "";
+        }
+        return mobileValueForExport(value);
+      },
       valueFormatter: (params) => {
         if (isTotalRow(params)) return "";
-        return params.value || "N/A";
+        const value = displayMobileNumber(params.value);
+        return !value || value.trim() === "" ? "N/A" : value;
       },
     },
     {

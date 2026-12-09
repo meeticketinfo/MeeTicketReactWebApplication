@@ -13,11 +13,23 @@ import { useDepartmentTypesStore } from "../../../../store/masters/departmentTyp
 import useAuthStore from "../../../../store/authStore";
 import { useParkStore } from "../../../../store/masters/parksStore";
 import ForestDeptDepartmentSync from "../../../../components/common/ForestDeptDepartmentSync";
+import { TEST_ZOO_PARK_ID } from "../../../../constants/appConfig";
+import { sortRowsByDateAsc } from "../../../../utils/Helper";
+
+// Leading apostrophe is consumed by the existing Excel export and is not shown.
+const mobileValueForExport = (value) => {
+  const text = String(value);
+  return text.startsWith("'") ? text : `'${text}`;
+};
+
+const displayMobileNumber = (value) => String(value ?? "").replace(/^'/, "");
 
 function CounterWiseBookingsReportList() {
-  const { roleDetails } = useAuthStore();
+  const { roleDetails, decodedTokenData } = useAuthStore();
 
   const role = roleDetails?.name;
+  const parkId = decodedTokenData?.data?.ParkId;
+  const isTestZooPark = parkId === TEST_ZOO_PARK_ID;
   const {
     fetchCounterWiseBookingsReport,
     fetchCounterUsersList,
@@ -32,7 +44,7 @@ function CounterWiseBookingsReportList() {
   const { allParks, fetchAllParks } = useParkStore();
   const [isBookingDate, setIsBookingDate] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
-  const [PAGE_LIMIT, setPAGE_LIMIT] = useState(20);
+  const [PAGE_LIMIT, setPAGE_LIMIT] = useState(isTestZooPark ? 500 : 20);
   const [selectedCounterId, setSelectedCounterId] = useState(null);
   const savedFilters = JSON.parse(
     localStorage.getItem("counter-wise-booking-report-filters")
@@ -122,10 +134,14 @@ function CounterWiseBookingsReportList() {
     setCurrentPage(selectedItem.selected);
   };
 
-  const allReportRows = Array.isArray(allCounterWiseBookingsReports)
-    ? allCounterWiseBookingsReports
-    : [];
-  const pageSize = Number(PAGE_LIMIT) || 20;
+  // Test Zoo Park only: oldest → newest by Purchase Date & Time
+  const allReportRows = useMemo(() => {
+    const rows = Array.isArray(allCounterWiseBookingsReports)
+      ? allCounterWiseBookingsReports
+      : [];
+    return isTestZooPark ? sortRowsByDateAsc(rows, "purchaseDate") : rows;
+  }, [allCounterWiseBookingsReports, isTestZooPark]);
+  const pageSize = Number(PAGE_LIMIT) || (isTestZooPark ? 500 : 20);
   const pagedReportRows = allReportRows.slice(
     currentPage * pageSize,
     currentPage * pageSize + pageSize
@@ -235,9 +251,18 @@ function CounterWiseBookingsReportList() {
       field: "mobileNumber",
       headerName: "Mobile Number",
       headerClass: "text-blue-v2",
+      valueGetter: (params) => {
+        if (isTotalRow(params)) return "";
+        const value = params.data?.mobileNumber;
+        if (value === null || value === undefined || String(value).trim() === "") {
+          return "";
+        }
+        return mobileValueForExport(value);
+      },
       valueFormatter: (params) => {
         if (isTotalRow(params)) return "";
-        return !params.value || params.value.trim() === "" ? "N/A" : params.value;
+        const value = displayMobileNumber(params.value);
+        return !value || value.trim() === "" ? "N/A" : value;
       },
     },
     {
@@ -762,6 +787,7 @@ function CounterWiseBookingsReportList() {
         totalCount={allReportRows.length}
         showTotalCount={true}
         SetcurrentPage={setCurrentPage}
+        defaultPageSize500={isTestZooPark}
       />
     </div>
   );
