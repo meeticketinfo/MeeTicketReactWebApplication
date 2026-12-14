@@ -24,6 +24,14 @@ const api = axios.create({
   },
 });
 
+// Unauthenticated axios instance for public endpoints (no auth header / 401 logout)
+export const publicApi = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
 // Request interceptor to attach token
 api.interceptors.request.use(
   (config) => {
