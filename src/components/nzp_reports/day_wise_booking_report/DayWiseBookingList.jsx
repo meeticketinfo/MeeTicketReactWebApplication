@@ -438,7 +438,7 @@ const DayWiseBookingList = () => {
                 }}
               />
             </div>
-            <div>
+            {/* <div>
               <label
                 htmlFor="visitorType"
                 className="block text-xs font-medium text-gray-700 uppercase"
@@ -476,7 +476,7 @@ const DayWiseBookingList = () => {
                   </option>
                 ))}
               </Field>
-            </div>
+            </div> */}
             <div className="flex items-end gap-2">
               <button
                 type="submit"

@@ -267,6 +267,27 @@ const formatTime = (timeString) => {
   });
 };
 
+/** Line total for one service row: each variant price × its selected quantity. */
+const getServiceLineTotal = (serviceVariants, quantities) =>
+  (serviceVariants || []).reduce((sum, variant) => {
+    const quantity = Number(quantities?.[variant.id]) || 0;
+    const price = Number(variant?.amount) || 0;
+    return sum + quantity * price;
+  }, 0);
+
+/** 0 → "0/-"; whole rupees stay without paise, e.g. "1,240/-". */
+const formatTicketWiseTotal = (amount) => {
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value === 0) return "0/-";
+  const rounded = Math.round((value + Number.EPSILON) * 100) / 100;
+  const hasFraction = Math.abs(rounded % 1) > 0.001;
+  const formatted = new Intl.NumberFormat("en-IN", {
+    minimumFractionDigits: hasFraction ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(rounded);
+  return `${formatted}/-`;
+};
+
 const normalizeText = (value) => String(value || "").trim().toLowerCase();
 
 const getVariantDisplayName = (variant) =>
@@ -851,9 +872,9 @@ export const FacilityServicesTestZooPark = () => {
                         : "bg-white"
                     }`}
                   >
-                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-4">
-                      {/* Checkboxes — one horizontal line */}
-                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                      {/* Checkboxes stay on one line; the mobile block wraps below only when the row is too narrow */}
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-5 gap-y-2 shrink-0">
                         <label className="flex items-center gap-2 text-sm font-medium text-blue-v1 cursor-pointer whitespace-nowrap">
                           <span>Foreigner National</span>
                           <input
@@ -1011,10 +1032,10 @@ export const FacilityServicesTestZooPark = () => {
 
                       {/* Mobile number — same line on desktop */}
                       <div
-                        className={`w-full lg:shrink-0 ${
+                        className={`w-full min-w-0 sm:ml-auto ${
                           visitorType === "foreigner"
-                            ? "lg:w-[600px]"
-                            : "lg:w-[320px]"
+                            ? "sm:w-[min(100%,34rem)] sm:max-w-[34rem]"
+                            : "sm:w-80 sm:max-w-xs"
                         }`}
                       >
                         <label
@@ -1083,8 +1104,8 @@ export const FacilityServicesTestZooPark = () => {
                             />
                           </div>
                         ) : (
-                          <div className="flex flex-col sm:flex-row gap-2">
-                            <div className="h-9 w-full sm:min-w-[22rem] sm:w-[22rem] rounded-md border border-blue-v1 bg-gray-100 overflow-hidden">
+                          <div className="flex flex-col min-[480px]:flex-row min-[480px]:items-center gap-2">
+                            <div className="h-9 w-full min-w-0 min-[480px]:flex-1 rounded-md border border-blue-v1 bg-gray-100 overflow-hidden">
                               <Select
                                 name="countryCode"
                                 options={COUNTRY_CODE_OPTIONS}
@@ -1188,7 +1209,7 @@ export const FacilityServicesTestZooPark = () => {
                                 menuPosition="fixed"
                               />
                             </div>
-                            <div className="flex h-9 w-full sm:flex-1 rounded-md border border-blue-v1 bg-white overflow-hidden">
+                            <div className="flex h-9 w-full min-w-0 min-[480px]:flex-1 rounded-md border border-blue-v1 bg-white overflow-hidden">
                               <Field
                                 id="mobileNumber"
                                 type="text"
@@ -1476,48 +1497,60 @@ export const FacilityServicesTestZooPark = () => {
                                 }
                                 onClick={() => toggleItem(facility.id)}
                               >
-                                <h4 className="text-sm font-bold text-blue-v1 cursor-pointer">
+                                <h4 className="text-base font-bold text-blue-v1 cursor-pointer">
                                   {toTitleCase(facility.displayName) ||
                                     toTitleCase(facility.name)}
                                 </h4>
                               </div>
                             )}
-                            {/* <p className="text-sm opacity-80">{facility.description}</p> */}
 
                             <div className="services-container space-y-1 p-1">
-                              {facilityServices.map((service) => (
+                              {facilityServices.map((service) => {
+                                  const serviceVariants =
+                                    filteredServiceVariants.filter(
+                                      (variant) =>
+                                        variant.serviceId === service.id
+                                    );
+                                  const serviceLineTotal = getServiceLineTotal(
+                                    serviceVariants,
+                                    quantities
+                                  );
+
+                                  return (
                                   <div
                                     key={service.id}
-                                    className={`service px-1.5 py-1 rounded-md ${
+                                    className={`service min-w-0 px-1.5 py-1 rounded-md ${
                                       visitorType === "foreigner"
                                         ? "bg-amber-100"
                                         : "bg-gray-200"
                                     }`}
                                   >
-                                    <div className="flex flex-col md:flex-row md:items-center gap-1 md:gap-2">
-                                      <div className="flex items-center shrink-0 md:w-[130px] lg:w-[150px]">
-                                        <h6 className="text-sm text-blue-v1 font-semibold leading-tight">
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0">
+                                      <div className="min-w-[7rem] max-w-full basis-[9.5rem] shrink">
+                                        <h6 className="text-base text-blue-v1 font-semibold leading-snug break-words">
                                           {toTitleCase(service.displayName) ||
                                             toTitleCase(service.name)}
                                         </h6>
                                       </div>
-                                      <div className="service-variant-container grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-1 flex-1 min-w-0">
-                                      {filteredServiceVariants
-                                        .filter(
-                                          (variant) =>
-                                            variant.serviceId === service.id
-                                        )
-                                        .map((variant) => (
+                                      <div
+                                        className="service-variant-container grid gap-1 flex-1 basis-[16rem] min-w-[min(100%,15rem)] items-stretch"
+                                        style={{
+                                          gridTemplateColumns:
+                                            "repeat(auto-fit, minmax(min(100%, 17rem), 1fr))",
+                                        }}
+                                      >
+                                      {serviceVariants.map((variant) => (
                                           <div
                                             key={variant.id}
-                                            className="service-variant bg-white rounded-md border border-blue-v2 flex flex-row items-center gap-2 min-w-0 px-2 py-1"
+                                            className="service-variant bg-white rounded-md border border-blue-v2 flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0 px-2 py-1.5 h-full"
                                           >
-                                            <h6 className="text-sm font-medium text-[#0c3771] leading-tight break-words flex-1 min-w-0">
+                                            <h6 className="text-base font-medium text-[#0c3771] leading-snug break-words grow basis-[8rem] min-w-[6.5rem] max-w-full">
                                               {toTitleCase(variant.name) ||
                                                 toTitleCase(
                                                   variant.displayName
                                                 )}
                                             </h6>
+                                            <div className="flex items-center justify-between gap-2 shrink-0 ml-auto max-w-full">
 
                                             {variant.isPriceFixed ? (
                                               <Field
@@ -1582,7 +1615,7 @@ export const FacilityServicesTestZooPark = () => {
                                                   }
                                                 }}
                                                 onKeyDown={handleEnterflowKeyDown}
-                                                className="bg-gray-100 outline-none text-blue-v2 w-4 h-4 rounded hover:bg-gray-200 shrink-0"
+                                                className="bg-gray-100 outline-none text-blue-v2 w-5 h-5 rounded hover:bg-gray-200 shrink-0"
                                               />
                                             ) : (
                                               <div className="quantity-controls flex items-center gap-1 shrink-0">
@@ -1626,7 +1659,7 @@ export const FacilityServicesTestZooPark = () => {
                                                       );
                                                     }
                                                   }}
-                                                  className="bg-gray-300 text-gray-800 w-6 h-6 text-sm leading-none rounded hover:bg-gray-400 shrink-0"
+                                                  className="bg-gray-300 text-gray-800 w-8 h-8 text-base leading-none rounded hover:bg-gray-400 shrink-0"
                                                 >
                                                   -
                                                 </button>
@@ -1634,7 +1667,7 @@ export const FacilityServicesTestZooPark = () => {
                                                 <input
                                                   type="text"
                                                   data-enterflow="variant"
-                                                  className="text-blue-v2 py-0.5 px-1 text-center font-medium w-10 h-6 text-sm border border-blue-v2 rounded-md placeholder:text-blue-v2 shrink-0"
+                                                  className="text-blue-v2 px-1 text-center font-semibold w-12 h-8 text-base border border-blue-v2 rounded-md placeholder:text-blue-v2 shrink-0"
                                                   value={
                                                     quantities[variant.id] ?? ""
                                                   }
@@ -1759,38 +1792,61 @@ export const FacilityServicesTestZooPark = () => {
                                                       0) >= service.limit
                                                       ? "bg-gray-200"
                                                       : "bg-gray-300 hover:bg-gray-400"
-                                                  } text-gray-800 w-6 h-6 text-sm leading-none rounded shrink-0`}
+                                                  } text-gray-800 w-8 h-8 text-base leading-none rounded shrink-0`}
                                                 >
                                                   +
                                                 </button>
                                               </div>
                                             )}
 
-                                            <p className="text-gray-800 font-semibold text-sm shrink-0 whitespace-nowrap min-w-[3.75rem] text-right">
+                                            <p className="text-gray-800 font-semibold text-base shrink-0 whitespace-nowrap min-w-[4.75rem] text-right">
                                               {formatToCurrency(variant.amount)}
                                             </p>
+                                            </div>
                                           </div>
                                         ))}
                                       </div>
-                                      {service.limit >= 0 &&
-                                      service.limit != null ? (
-                                        <div className="flex gap-1 items-center shrink-0 md:ml-auto">
-                                          <span className="text-blue-v1 text-sm font-semibold leading-none">
-                                           Available Tickets:
-                                          </span>
-                                          <span className="text-blue-v2 font-bold text-sm">
-                                            {service.limit}
-                                          </span>
-                                        </div>
-                                      ) : null}
+                                      <div className="flex items-center justify-end gap-3 shrink-0 md:ml-auto">
+                                        {service.limit >= 0 &&
+                                        service.limit != null ? (
+                                          <div className="flex gap-1 items-center shrink-0">
+                                            <span className="text-blue-v1 text-base font-semibold leading-none">
+                                              Available Tickets:
+                                            </span>
+                                            <span className="text-blue-v2 font-bold text-base">
+                                              {service.limit}
+                                            </span>
+                                          </div>
+                                        ) : null}
+                                        <span
+                                          className="inline-block min-w-[7rem] text-right text-base font-bold text-gray-900 tabular-nums whitespace-nowrap leading-tight"
+                                          aria-label="Ticket total"
+                                        >
+                                          {formatTicketWiseTotal(
+                                            serviceLineTotal
+                                          )}
+                                        </span>
+                                      </div>
                                     </div>
                                   </div>
-                                ))}
+                                  );
+                                })}
                             </div>
                           </div>
                         </div>
                       );
                     })}
+
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md bg-[#fff4cc] border border-[#f0e2a0] px-3 py-2 min-w-0">
+                    <span className="text-base font-bold text-gray-900">
+                      Grand Total
+                    </span>
+                    <span className="inline-block min-w-[7rem] text-right text-base font-bold text-gray-900 tabular-nums whitespace-nowrap">
+                      {formatTicketWiseTotal(
+                        getServiceLineTotal(filteredServiceVariants, quantities)
+                      )}
+                    </span>
+                  </div>
 
                   {(() => {
                     const institutionalConcession =

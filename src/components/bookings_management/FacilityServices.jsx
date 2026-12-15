@@ -13,7 +13,6 @@ export const FacilityServices = () => {
   const parkId = decodedTokenData?.data?.ParkId;
 
   const useNewBookingFlow = parkId === TEST_ZOO_PARK_ID;
-  console.log("parkId", parkId, "useNewBookingFlow", useNewBookingFlow);
 
   if (useNewBookingFlow) {
     return <FacilityServicesTestZooPark />;
