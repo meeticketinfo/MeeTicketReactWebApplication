@@ -21,6 +21,7 @@ import BookTickets from "../pages/admin/BookTickets/BookTickets";
 import GateKeepers from "../pages/park_admin/users/GateKeepers";
 import MyProfile from "../pages/MyProfile/MyProfile";
 import BookingDetails from "../pages/admin/BookTickets/BookingDetails";
+import PublicBookingPrint from "../pages/admin/BookTickets/PublicBookingPrint";
 
 import Departments from "../pages/admin/departments/Departments";
 
@@ -500,6 +501,10 @@ export const routes = [
     element: <ProtectedRoute element={<AmrabadUserReport />} />,
   },
   { path: "/entity-bookings/view-details/:id", element: <BookingDetails /> },
+  {
+    path: "/NZPTicketDetails/:id?",
+    element: <PublicBookingPrint />,
+  },
   {
     path: "/amrabad-entity-bookings/view-details/:id",
     element: <AmrabadConsolidatedBookingDetails />,

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import apiService from "../../services/apiService";
+import apiService, { publicApi } from "../../services/apiService";
 import { API_ENDPOINTS } from "../../constants/apiEndpoints";
 import { persist } from "zustand/middleware";
 import { handleApiError } from "../../utils/apiErrorHandler";
@@ -50,7 +50,9 @@ export const useBookingsStore = create(
 
       saveBookingDetailsError: null,
       bookingDetails: {},
+      publicBookingDetailsData: null,
       isFetchCurrentBookingDetailsLoading: false,
+      isSendBookingSmsLoading: false,
       FirstStepTransactionResponse: {},
       IsFirstStepTransaction: false,
       IsTransactionFailed: false,
@@ -234,6 +236,37 @@ export const useBookingsStore = create(
         } catch (error) {
           set({ isFetchCurrentBookingDetailsLoading: false });
           return { success: false };
+        }
+      },
+
+      fetchPublicBookingDetailsByBookingId: async (bookingId) => {
+        try {
+          const endpoint = API_ENDPOINTS.MASTERS.BOOKING.GET_PUBLIC_BOOKING_DETAILS_BY_ID;
+          const response = await publicApi.get(`${endpoint}?bookingId=${encodeURIComponent(bookingId)}`);
+          const payload = response?.data?.data ?? null;
+          set({ publicBookingDetailsData: payload });
+          return { success: true, data: response };
+        } catch (error) {
+          return { success: false, error };
+        }
+      },
+
+      sendBookingSms: async ({ referenceNo, mobileNumber, url, userID }) => {
+        set({ isSendBookingSmsLoading: true });
+        try {
+          const endpoint = API_ENDPOINTS.MASTERS.BOOKING.SEND_BOOKING_SMS;
+          const payload = {
+            referenceNo,
+            mobileNumber,
+            url,
+            userID,
+          };
+          const response = await apiService.post(endpoint, payload);
+          set({ isSendBookingSmsLoading: false });
+          return { success: true, data: response };
+        } catch (error) {
+          set({ isSendBookingSmsLoading: false });
+          return { success: false, error };
         }
       },
 

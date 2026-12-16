@@ -162,6 +162,9 @@ export const API_ENDPOINTS = {
       // ADD_BOOKINGS: `Transaction/AddBookingDetailsWithLimit`,
       GET_BOOKINGS_BOOKING_ID: `Transaction/GetBookingDetailsByBookingId`,
       GET_WIRELESS_POS_BOOKINGS_BOOKING_ID: `Transaction/GetWirelessPOSBookingDetailsByBookingId`,
+      // Public booking details & Send SMS endpoints
+      GET_PUBLIC_BOOKING_DETAILS_BY_ID: `BookingTicket/GetBookingDetailsByBookingId`,
+      SEND_BOOKING_SMS: `v2/SMS/SendTicketBookingSMS`,
       GET_ALL_FACILITY_SERVICES: `${API_BASE_URL}Transaction/GetAllParkDetails`,
     },
     USER: {
